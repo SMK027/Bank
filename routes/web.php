@@ -215,6 +215,7 @@ Route::get('/moderation/users/search', [ModerationController::class, 'searchUser
 // Mandats professionnels
 Route::get('/moderation/mandates', [ModerationController::class, 'mandates'])->middleware(['bank.auth', 'moderator']);
 Route::get('/moderation/mandates/create', [ModerationController::class, 'createMandateForm'])->middleware(['bank.auth', 'moderator']);
+Route::get('/moderation/mandates/lookup', [ModerationController::class, 'lookupMandate'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/mandates', [ModerationController::class, 'createMandate'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/mandates/{id}/edit', [ModerationController::class, 'editMandate'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/mandates/{id}/revoke', [ModerationController::class, 'revokeMandate'])->middleware(['bank.auth', 'moderator']);

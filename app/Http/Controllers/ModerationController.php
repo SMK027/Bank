@@ -1314,19 +1314,37 @@ class ModerationController extends Controller
     public function createDirectDebit()
     {
 
-        $data = $this->getPostData(['mandate_number', 'scheduled_at', 'amount', 'motif', 'from_account_id', 'to_account_id']);
+        $data = $this->getPostData([
+            'mandate_number', 'scheduled_at', 'amount', 'motif', 'from_account_id', 'to_account_id',
+            'mandate_kind', 'recurring_mode', 'interval_days', 'execution_day',
+        ]);
 
         // Validation du numéro de mandat
         $mandateNumber = trim($data['mandate_number'] ?? '');
-        if ($mandateNumber === '') {
-            $this->setFlash('danger', 'Le numéro de mandat est obligatoire.');
+        if ($mandateNumber === '' || mb_strlen($mandateNumber) > 35) {
+            $this->setFlash('danger', 'Le numéro de mandat est obligatoire (35 caractères max.).');
             $this->redirect('/moderation/direct-debits/create');
             return;
         }
+
+        // Mandat inconnu : la modération précise s'il est ponctuel (prélèvement
+        // unique, sans mandat enregistré) ou récurrent (mandat enregistré).
+        $newMandateKind = null;
         if ($this->mandateModel->findUsableByNumber($mandateNumber) === null) {
-            $this->setFlash('danger', sprintf('Aucun mandat actif ne porte le numéro « %s ».', $mandateNumber));
-            $this->redirect('/moderation/direct-debits/create');
-            return;
+            if ($this->mandateModel->numberExists($mandateNumber)) {
+                $this->setFlash('danger', sprintf('Le mandat « %s » est révoqué : utilisez un autre numéro.', $mandateNumber));
+                $this->redirect('/moderation/direct-debits/create');
+                return;
+            }
+            $newMandateKind = $data['mandate_kind'] ?? '';
+            if (!in_array($newMandateKind, [MandateRepository::TYPE_ONE_TIME, MandateRepository::TYPE_RECURRING], true)) {
+                $this->setFlash('danger', sprintf(
+                    'Le mandat « %s » n\'existe pas : précisez s\'il est ponctuel ou récurrent.',
+                    $mandateNumber
+                ));
+                $this->redirect('/moderation/direct-debits/create');
+                return;
+            }
         }
 
         // Validation de la date d'exécution
@@ -1387,6 +1405,14 @@ class ModerationController extends Controller
         }
 
         $motif = mb_substr(trim($data['motif'] ?? ''), 0, 255) ?: null;
+
+        if ($newMandateKind === MandateRepository::TYPE_RECURRING) {
+            $this->createRecurringMandateFromDirectDebit(
+                $mandateNumber, $data, $scheduledAt, $amount, $motif,
+                $toAccountId, $toAccount, $fromAccountId, $fromAccountId !== null ? $fromAccount : null
+            );
+            return;
+        }
 
         $this->directDebitModel->createDirectDebit(
             $mandateNumber,
@@ -2079,6 +2105,101 @@ class ModerationController extends Controller
         return $this->render('moderation/mandate_create', [
             'title' => 'Créer un mandat',
             'types' => MandateRepository::TYPES,
+        ]);
+    }
+
+    /**
+     * Enregistre un mandat récurrent saisi depuis le formulaire de prélèvement.
+     * Sa première échéance est la date du prélèvement : le traitement planifié
+     * génère alors chaque prélèvement (le premier compris), sans doublon.
+     */
+    private function createRecurringMandateFromDirectDebit(
+        string $number, array $data, string $firstExecutionAt, float $amount, ?string $motif,
+        int $recipientAccountId, array $recipientAccount, ?int $emitterAccountId, ?array $emitterAccount
+    ): void {
+        // Même règle que la création de mandat : émetteur professionnel ou banque.
+        if ($emitterAccount !== null && ($emitterAccount['type'] ?? '') !== 'pro') {
+            $this->setFlash('danger', 'Un mandat récurrent exige un compte émetteur professionnel (ou aucun compte : mandat de la banque).');
+            $this->redirect('/moderation/direct-debits/create');
+        }
+
+        $intervalDays = null;
+        $executionDay = null;
+        if (($data['recurring_mode'] ?? 'interval') === 'fixed_day') {
+            $executionDay = (int) ($data['execution_day'] ?? 0);
+            if ($executionDay < 1 || $executionDay > 31) {
+                $this->setFlash('danger', 'Le jour d\'exécution fixe doit être compris entre 1 et 31.');
+                $this->redirect('/moderation/direct-debits/create');
+            }
+            // Première échéance : le premier « jour fixe » à partir de la date saisie
+            // (même règle de fin de mois que les mandats : 28 en février).
+            $start = new \DateTime($firstExecutionAt);
+            $first = clone $start;
+            for ($i = 0; $i < 2; $i++) {
+                $y   = (int) $first->format('Y');
+                $mon = (int) $first->format('n');
+                $day = $mon === 2 ? min($executionDay, 28) : min($executionDay, (int) $first->format('t'));
+                $first->setDate($y, $mon, $day);
+                if ($first >= $start) {
+                    break;
+                }
+                $first->modify('first day of next month');
+            }
+            $firstExecutionAt = $first->format('Y-m-d H:i:s');
+        } else {
+            $intervalDays = (int) ($data['interval_days'] ?? 0);
+            if ($intervalDays < 1) {
+                $this->setFlash('danger', 'L\'intervalle de prélèvement doit être d\'au moins 1 jour.');
+                $this->redirect('/moderation/direct-debits/create');
+            }
+        }
+
+        $this->mandateModel->createMandate(
+            $number,
+            $emitterAccountId,
+            $recipientAccountId,
+            $motif ?? '',
+            $amount,
+            MandateRepository::TYPE_RECURRING,
+            $intervalDays,
+            $this->getCurrentUserId(),
+            $firstExecutionAt,
+            $executionDay
+        );
+
+        AuditLogRepository::log($this->getCurrentUserId(), AuditLogRepository::ACTION_MANDATE_CREATE, [
+            'number'        => $number,
+            'amount'        => $amount,
+            'type'          => MandateRepository::TYPE_RECURRING,
+            'bank_mandate'  => $emitterAccountId === null,
+            'interval_days' => $intervalDays,
+            'execution_day' => $executionDay,
+            'source'        => 'direct_debit_form',
+        ], targetAccountId: $recipientAccountId);
+
+        $this->setFlash('success', sprintf(
+            'Mandat récurrent %s enregistré : %s %s prélevés sur « %s » %s, à partir du %s. Les prélèvements seront générés automatiquement.',
+            $number,
+            fmt_number($amount),
+            $recipientAccount['currency'] ?? 'EUR',
+            $recipientAccount['name'],
+            $executionDay !== null ? 'le ' . $executionDay . ' de chaque mois' : 'tous les ' . $intervalDays . ' jour(s)',
+            date('d/m/Y à H\hi', strtotime($firstExecutionAt))
+        ));
+        $this->redirect('/moderation/mandates');
+    }
+
+    /**
+     * Indique si un numéro de mandat existe (formulaire de prélèvement, JSON).
+     */
+    public function lookupMandate()
+    {
+        $number  = trim((string) request()->query('number', ''));
+        $mandate = $number !== '' ? $this->mandateModel->findOneBy(['number' => $number]) : null;
+        $this->json([
+            'exists' => $mandate !== null,
+            'usable' => $mandate !== null && ($mandate['status'] ?? '') !== MandateRepository::STATUS_REVOKED,
+            'type'   => $mandate['type'] ?? null,
         ]);
     }
 

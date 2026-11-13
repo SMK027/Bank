@@ -65,6 +65,45 @@
                        placeholder="Ex : Abonnement mensuel, Facture EDF…">
             </div>
 
+            <!-- Mandat inconnu : ponctuel ou récurrent ? (affiché après vérification) -->
+            <fieldset id="new-mandate-panel" class="alert alert-info" style="display:none;margin:1rem 0;" disabled>
+                <legend style="float:left;width:100%;padding:0;font-size:0.9rem;font-weight:600;margin-bottom:0.5rem;">
+                    <i class="bi bi-question-circle"></i>
+                    Le mandat « <span id="new-mandate-number"></span> » n'existe pas. S'agit-il d'un mandat ponctuel ou récurrent ?
+                </legend>
+                <div style="clear:both;display:flex;flex-direction:column;gap:0.35rem;margin-bottom:0.6rem;">
+                    <label style="cursor:pointer;">
+                        <input type="radio" name="mandate_kind" value="one_time" required>
+                        <strong>Ponctuel</strong> — un seul prélèvement, aucun mandat enregistré
+                    </label>
+                    <label style="cursor:pointer;">
+                        <input type="radio" name="mandate_kind" value="recurring">
+                        <strong>Récurrent</strong> — le mandat est enregistré et génère les prélèvements suivants
+                    </label>
+                </div>
+                <div id="recurring-fields" style="display:none;">
+                    <div class="form-group" style="margin-bottom:0.5rem;">
+                        <label class="form-label" for="recurring_mode">Fréquence</label>
+                        <select id="recurring_mode" name="recurring_mode" class="form-control">
+                            <option value="fixed_day">Chaque mois, à jour fixe</option>
+                            <option value="interval">Tous les N jours</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="execution-day-group" style="margin-bottom:0.5rem;">
+                        <label class="form-label" for="execution_day">Jour du mois (1 – 31)</label>
+                        <input type="number" id="execution_day" name="execution_day" class="form-control" min="1" max="31">
+                        <span class="form-hint">Ramené au dernier jour du mois si besoin (28 en février).</span>
+                    </div>
+                    <div class="form-group" id="interval-group" style="display:none;margin-bottom:0.5rem;">
+                        <label class="form-label" for="interval_days">Intervalle (jours)</label>
+                        <input type="number" id="interval_days" name="interval_days" class="form-control" min="1" placeholder="Ex : 30">
+                    </div>
+                    <p class="form-hint" style="margin:0;">
+                        Le premier prélèvement aura lieu à la date d'exécution saisie ci-dessus (en mode jour fixe : au premier jour fixe qui suit). Un mandat récurrent exige un compte émetteur professionnel, ou aucun (mandat de la banque).
+                    </p>
+                </div>
+            </fieldset>
+
             <hr style="margin:1.2rem 0;border-color:var(--border-color);">
 
             <!-- Compte destinataire (débité) — avec recherche -->
@@ -105,7 +144,7 @@
                 </label>
                 <div style="position:relative;">
                     <input type="text" id="from_search" class="form-control"
-                           placeholder="Laisser vide si l'origInaire est la banque…"
+                           placeholder="Laisser vide si l'émetteur est la banque…"
                            autocomplete="off">
                     <div id="from_results"
                          style="display:none;position:absolute;top:100%;left:0;right:0;z-index:200;
@@ -274,11 +313,40 @@ function updateSummary() {
     document.getElementById(id).addEventListener('input', updateSummary);
 });
 
+// ── Mandat inconnu : question ponctuel / récurrent ─────────────
+var mandatePanel   = document.getElementById('new-mandate-panel');
+var checkedMandate = null;   // numéro déjà vérifié comme inexistant
+
+function syncRecurringFields() {
+    var kind  = document.querySelector('input[name="mandate_kind"]:checked');
+    var isRec = kind && kind.value === 'recurring';
+    var fixed = document.getElementById('recurring_mode').value === 'fixed_day';
+    document.getElementById('recurring-fields').style.display   = isRec ? '' : 'none';
+    document.getElementById('execution-day-group').style.display = fixed ? '' : 'none';
+    document.getElementById('interval-group').style.display      = fixed ? 'none' : '';
+    document.getElementById('dd-submit').innerHTML = isRec
+        ? '<i class="bi bi-arrow-repeat"></i> Enregistrer le mandat récurrent'
+        : '<i class="bi bi-file-earmark-check"></i> Créer le prélèvement';
+}
+document.querySelectorAll('input[name="mandate_kind"]').forEach(function (r) { r.addEventListener('change', syncRecurringFields); });
+document.getElementById('recurring_mode').addEventListener('change', syncRecurringFields);
+
+function hideMandatePanel() {
+    mandatePanel.style.display = 'none';
+    mandatePanel.disabled = true;   // champs non envoyés tant que la question n'est pas posée
+    checkedMandate = null;
+    document.querySelectorAll('input[name="mandate_kind"]').forEach(function (r) { r.checked = false; });
+    syncRecurringFields();
+}
+document.getElementById('mandate_number').addEventListener('input', hideMandatePanel);
+
 // ── Validation avant envoi ─────────────────────────────────────
 document.getElementById('dd-form').addEventListener('submit', function(e) {
     var err = document.getElementById('dd-error');
     err.style.display = 'none';
     var msgs = [];
+    var form = this;
+    var number = document.getElementById('mandate_number').value.trim();
 
     if (!document.getElementById('mandate_number').value.trim()) {
         msgs.push('Le numéro de mandat est obligatoire.');
@@ -299,7 +367,51 @@ document.getElementById('dd-form').addEventListener('submit', function(e) {
         err.innerHTML = msgs.join('<br>');
         err.style.display = 'block';
         err.scrollIntoView({behavior:'smooth', block:'nearest'});
+        return;
     }
+
+    // Mandat déjà identifié comme inexistant : la réponse à la question est requise.
+    if (checkedMandate === number) {
+        var kind = document.querySelector('input[name="mandate_kind"]:checked');
+        if (!kind) {
+            e.preventDefault();
+            err.textContent = 'Indiquez si le mandat est ponctuel ou récurrent.';
+            err.style.display = 'block';
+            return;
+        }
+        if (kind.value === 'recurring') {
+            var fixed = document.getElementById('recurring_mode').value === 'fixed_day';
+            var v = parseInt(document.getElementById(fixed ? 'execution_day' : 'interval_days').value, 10);
+            if (fixed ? !(v >= 1 && v <= 31) : !(v >= 1)) {
+                e.preventDefault();
+                err.textContent = fixed ? 'Le jour du mois doit être compris entre 1 et 31.' : 'L\'intervalle doit être d\'au moins 1 jour.';
+                err.style.display = 'block';
+                return;
+            }
+        }
+        return; // envoi normal
+    }
+
+    // Sinon : vérifier l'existence du mandat avant d'envoyer.
+    e.preventDefault();
+    fetch('/moderation/mandates/lookup?number=' + encodeURIComponent(number), {headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}})
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+            if (res.exists && !res.usable) {
+                err.textContent = 'Ce mandat est révoqué : utilisez un autre numéro.';
+                err.style.display = 'block';
+            } else if (res.exists) {
+                form.submit();
+            } else {
+                checkedMandate = number;
+                document.getElementById('new-mandate-number').textContent = number;
+                mandatePanel.disabled = false;
+                mandatePanel.style.display = 'block';
+                syncRecurringFields();
+                mandatePanel.scrollIntoView({behavior:'smooth', block:'nearest'});
+            }
+        })
+        .catch(function () { form.submit(); }); // le serveur tranchera
 });
 </script>
 @endsection
