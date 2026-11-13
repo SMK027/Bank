@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Repositories\AccountRepository;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 
 class IntegrityTest extends FeatureTestCase
 {
@@ -32,7 +33,8 @@ class IntegrityTest extends FeatureTestCase
         $this->artisan('bank:check-integrity')->assertExitCode(0);
     }
 
-    public function test_totaux_du_tableau_de_bord_par_devise(): void
+    /** Crée un utilisateur avec un compte EUR (100) et un compte USD (40). */
+    private function userWithEurAndUsd(): int
     {
         $id = $this->makeUser();
         $this->actingAs(User::find($id));
@@ -42,6 +44,36 @@ class IntegrityTest extends FeatureTestCase
         foreach ((new AccountRepository())->getByUser($id) as $acc) {
             $this->post("/accounts/{$acc['id']}/transactions", ['type' => 'income', 'amount' => $acc['currency'] === 'EUR' ? '100' : '40', 'category' => 'Salaire', 'comment' => '']);
         }
-        $this->get('/dashboard')->assertOk()->assertSee('100,00 €', false)->assertSee('40,00 $', false)->assertDontSee('140,00');
+        return $id;
+    }
+
+    public function test_total_du_tableau_de_bord_converti_en_une_seule_devise(): void
+    {
+        // Aucun appel réseau : le taux vient du cache (récent, donc non expiré).
+        Http::preventStrayRequests();
+        DB::table('exchange_rates')->insert([
+            'base_currency' => 'USD', 'target_currency' => 'EUR', 'rate' => 0.9,
+            'fetched_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->userWithEurAndUsd();
+
+        // 100 EUR + 40 USD × 0,9 = 136 EUR, affiché en un seul total.
+        $this->get('/dashboard')->assertOk()
+            ->assertSee('136,00 €', false)
+            ->assertSee('Toutes devises converties en EUR', false)
+            ->assertDontSee('non converti', false);
+    }
+
+    public function test_total_du_tableau_de_bord_sans_taux_disponible(): void
+    {
+        // API de change indisponible et aucun taux en cache : la devise reste à part.
+        Http::fake(['*' => Http::response([], 500)]);
+        $this->userWithEurAndUsd();
+
+        $this->get('/dashboard')->assertOk()
+            ->assertSee('100,00 €', false)
+            ->assertSee('40,00 $', false)
+            ->assertSee('(non converti)', false)
+            ->assertDontSee('140,00');
     }
 }
