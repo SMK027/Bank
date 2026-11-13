@@ -205,10 +205,10 @@ foreach ($allCategories as $cat) {
                         <span style="font-size:1.1em;">{{ $emoji }}</span>
                         <strong>{{ $cat }}</strong>
                     </td>
-                    <td style="text-align:right;font-weight:600;" class="{!! $over ? 'text-danger' : ($near ? 'text-warning' : '') !!}">
+                    <td style="text-align:right;font-weight:600;white-space:nowrap;" class="{!! $over ? 'text-danger' : ($near ? 'text-warning' : '') !!}">
                         {!! fmt_amount_smart($spent) !!} €
                     </td>
-                    <td style="text-align:right;color:var(--gray);">
+                    <td style="text-align:right;color:var(--gray);white-space:nowrap;">
                         {!! $limit > 0 ? fmt_amount_smart($limit) . ' €' : '<span class="text-muted">—</span>' !!}
                     </td>
                     <td style="text-align:center;">
@@ -275,7 +275,7 @@ foreach ($allCategories as $cat) {
                         name="monthly_limit"
                         min="0"
                         step="0.01"
-                        placeholder="ex : 300.00"
+                        placeholder="ex : 300,00"
                         required
                     >
                 </div>

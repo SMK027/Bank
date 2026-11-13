@@ -3052,6 +3052,12 @@ pre,
 .auth-container .form-group + .form-group {
     margin-top: 1.25rem;
 }
+/* Champs côte à côte (.form-row) : pas de décalage vertical du second. */
+@media (min-width: 769px) {
+    .auth-container .form-row > .form-group + .form-group {
+        margin-top: 0;
+    }
+}
 .password-wrapper {
     position: relative;
 }
@@ -4065,12 +4071,16 @@ html {
     overflow-x: clip; /* plus robuste que overflow-x: hidden */
 }
 
-/* Tables sans wrapper .table-responsive : scroll automatique */
-.card-body > table.table,
-.card > table.table {
-    display: block;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+/* Tables sans wrapper .table-responsive : scroll automatique sur écran
+   étroit. Pas au-delà : en display:block, les lignes ne s'étirent plus et le
+   tableau n'occupe qu'une partie de la carte. */
+@media (max-width: 1024px) {
+    .card-body > table.table,
+    .card > table.table {
+        display: block;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
 }
 
 /* ── 7. Touch targets minimum 44 × 44 px ────────────────────────── */
@@ -4132,9 +4142,10 @@ html {
         word-break: break-word;
     }
 
-    /* Toolbar de boutons : bande horizontale scrollable */
-    .page-header > div,
-    .page-header > [style] {
+    /* Toolbar de boutons : bande horizontale scrollable (pas le bloc
+       titre + description, qui doit rester empilé). */
+    .page-header > div:not(:has(> h1, > h2)),
+    .page-header > [style]:not(:has(> h1, > h2)) {
         display: flex !important;
         flex-wrap: nowrap !important;
         overflow-x: auto !important;
@@ -5073,7 +5084,8 @@ select:focus-visible, input:focus-visible, textarea:focus-visible {
         box-shadow: 0 6px 14px rgba(59, 91, 219, 0.35);
     }
     .bn-item--main.is-active .bn-icon { background: linear-gradient(135deg, var(--primary-dark) 0%, #5f3dc4 100%); }
-    .bn-icon .tb-badge { top: -2px; right: 6px; }
+    /* Pastille posée sur l'icône (le menu mobile la passe en position: static). */
+    .bn-icon .tb-badge { position: absolute; top: -2px; right: 6px; margin-left: 0; box-shadow: 0 0 0 2px var(--surface); }
     .bn-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 }
 

@@ -26,7 +26,7 @@
 @if (!empty($pendingLoans))
 <div class="alert alert-warning" style="display:flex;align-items:center;gap:0.75rem;margin-bottom:1.25rem;">
     <i class="bi bi-exclamation-triangle-fill" style="font-size:1.2rem;flex-shrink:0"></i>
-    <div>
+    <div style="flex:1">
         <strong>Action requise !</strong>
         Vous avez {!! count($pendingLoans) !!} offre(s) de crédit en attente de votre acceptation.
     </div>

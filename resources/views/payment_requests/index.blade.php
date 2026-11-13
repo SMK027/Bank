@@ -30,8 +30,8 @@ $statusLabels = [
 
 @if ($pendingReceived > 0)
 <div class="alert" style="background:rgba(67,97,238,0.1);border-left:4px solid var(--primary);margin-bottom:1.5rem;">
-    <i class="bi bi-bell-fill"></i>
-    Vous avez <strong>{!! $pendingReceived !!}</strong> demande{!! $pendingReceived > 1 ? 's' : '' !!} en attente de paiement.
+    <i class="bi bi-bell-fill" style="flex-shrink:0"></i>
+    <span style="flex:1">Vous avez <strong>{!! $pendingReceived !!}</strong> demande{!! $pendingReceived > 1 ? 's' : '' !!} en attente de paiement.</span>
 </div>
 @endif
 
@@ -190,7 +190,7 @@ $statusLabels = [
             <!-- Montant -->
             <div class="form-group">
                 <label class="form-label" for="pr-amount">Montant <span class="text-danger">*</span></label>
-                <input type="number" class="form-control" id="pr-amount" name="amount" min="0.01" step="0.01" placeholder="ex : 25.00" required>
+                <input type="number" class="form-control" id="pr-amount" name="amount" min="0.01" step="0.01" placeholder="ex : 25,00" required>
             </div>
 
             <!-- Motif -->
