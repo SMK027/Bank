@@ -823,6 +823,7 @@ class AccountController extends Controller
             'txTotalCount'         => $txTotalCount,
             'txPerPage'            => $txPerPage,
             'txFilters'            => $txFilters,
+            'chartData'            => $this->chartData($accountId, $balance),
             'upcomingDebits'       => $upcomingDebits,
             'upcomingLoanInstallments' => $upcomingLoanInstallments,
             'balance'             => $balance,
@@ -1594,6 +1595,31 @@ class AccountController extends Controller
 
 </body>
 </html>';
+    }
+
+    /**
+     * Données des graphiques de la page compte (90 derniers jours) :
+     * solde de fin de journée et dépenses par catégorie et par jour.
+     */
+    private function chartData(int $accountId, float $currentBalance): array
+    {
+        $days  = 90;
+        $start = (new \DateTimeImmutable('today'))->modify('-' . ($days - 1) . ' days');
+        $net   = $this->transactionModel->dailyNetSince($accountId, $start->format('Y-m-d 00:00:00'));
+
+        // Solde de fin du jour J = solde actuel − flux des jours postérieurs à J.
+        $series = [];
+        $after  = 0.0;
+        for ($d = new \DateTimeImmutable('today'); $d >= $start; $d = $d->modify('-1 day')) {
+            $key = $d->format('Y-m-d');
+            $series[] = ['d' => $key, 'b' => round($currentBalance - $after, 2)];
+            $after += $net[$key] ?? 0.0;
+        }
+
+        return [
+            'balance'  => array_reverse($series),
+            'expenses' => $this->transactionModel->expensesByCategorySince($accountId, $start->format('Y-m-d 00:00:00')),
+        ];
     }
 
     /**

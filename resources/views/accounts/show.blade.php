@@ -83,6 +83,7 @@
     @include('accounts.show._event')
     @include('accounts.show._event-script')
     @include('accounts.show._info-alerts')
+    @include('accounts.show._charts')
     @include('accounts.show._forms')
     @include('accounts.show._upcoming')
     @include('accounts.show._history')

@@ -6191,3 +6191,56 @@ select:focus-visible, input:focus-visible, textarea:focus-visible {
     :root:not([data-theme="light"]) .btn-outline { color: var(--link); border-color: rgba(145, 167, 255, 0.45); }
     :root:not([data-theme="light"]) .btn-outline-danger { color: var(--danger-dark); border-color: rgba(255, 135, 135, 0.5); }
 }
+
+/* =============================================================
+   Graphiques de la page compte
+   ============================================================= */
+:root { --chart: #3b5bdb; --chart-area: rgba(59, 91, 219, 0.12); }
+:root[data-theme="dark"] { --chart: #5c7cfa; --chart-area: rgba(92, 124, 250, 0.16); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --chart: #5c7cfa; --chart-area: rgba(92, 124, 250, 0.16); } }
+
+.acct-charts .card-header { gap: 0.75rem; }
+.acct-charts__grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.5rem; }
+.chart { margin: 0; min-width: 0; }
+.chart__title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.9rem; }
+.chart__sub { font-size: 0.85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.chart__plot { position: relative; }
+.chart__plot svg { display: block; overflow: visible; }
+.chart__grid { stroke: var(--gray-lighter); stroke-width: 1; }
+.chart__zero { stroke: var(--gray-light); stroke-width: 1; }
+.chart__axis { fill: var(--gray); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart__line { fill: none; stroke: var(--chart); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart__area { fill: var(--chart-area); }
+.chart__cross { stroke: var(--gray); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart__dot { fill: var(--chart); stroke: var(--surface); stroke-width: 2; }
+.chart__plot rect:focus-visible { outline: 2px solid var(--chart); outline-offset: 2px; }
+.chart__tip {
+    position: absolute; z-index: 3; pointer-events: none;
+    display: flex; flex-direction: column; gap: 0.1rem;
+    padding: 0.4rem 0.6rem; border-radius: var(--border-radius-sm);
+    background: var(--surface); border: 1px solid var(--gray-light); box-shadow: var(--shadow);
+    font-size: 0.78rem; white-space: nowrap;
+}
+.chart__tip span { color: var(--gray); text-transform: capitalize; }
+.chart__tip strong { font-variant-numeric: tabular-nums; }
+.chart__table { margin-top: 0.5rem; font-size: 0.82rem; }
+.chart__table summary { cursor: pointer; color: var(--link); }
+.chart__table .table-responsive { max-height: 240px; overflow-y: auto; margin-top: 0.5rem; }
+
+.bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.55rem; }
+.bars__row { display: grid; grid-template-columns: minmax(80px, 34%) 1fr auto; align-items: center; gap: 0.6rem; font-size: 0.84rem; }
+.bars__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dark); }
+.bars__track { height: 10px; border-radius: 0 4px 4px 0; background: var(--gray-lighter); overflow: hidden; }
+.bars__fill { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--chart); }
+.bars__row:hover .bars__fill { filter: brightness(1.1); }
+.bars__value { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.bars__value small { display: block; font-weight: 400; color: var(--gray); font-size: 0.72rem; }
+
+.seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--gray-lighter); }
+.seg__btn { border: 0; background: none; padding: 0.3rem 0.75rem; border-radius: 999px; font: 500 0.8rem/1 var(--font-family); color: var(--gray); cursor: pointer; min-height: 30px; }
+.seg__btn[aria-pressed="true"] { background: var(--surface); color: var(--dark); box-shadow: var(--shadow-sm), 0 1px 2px rgba(0,0,0,0.08); }
+
+@media (max-width: 860px) { .acct-charts__grid { grid-template-columns: 1fr; } }
+
+/* L'attribut hidden doit toujours l'emporter sur un display de composant. */
+[hidden] { display: none !important; }

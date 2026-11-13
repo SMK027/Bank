@@ -315,6 +315,51 @@ class TransactionRepository extends Repository
         return $stmt->fetchAll(\PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Flux net (entrées − dépenses) par jour d'exécution depuis $since inclus.
+     *
+     * @return array<string, float>  ['Y-m-d' => net]
+     */
+    public function dailyNetSince(int $accountId, string $since): array
+    {
+        $stmt = $this->getPdo()->prepare(
+            "SELECT DATE(COALESCE(scheduled_at, created_at)) AS d,
+                    SUM(CASE WHEN type = 'income' THEN amount ELSE -amount END) AS net
+             FROM `{$this->table}`
+             WHERE account_id = ?
+               AND (scheduled_at IS NULL OR scheduled_at <= CURRENT_TIMESTAMP)
+               AND COALESCE(scheduled_at, created_at) >= ?
+             GROUP BY d"
+        );
+        $stmt->execute([$accountId, $since]);
+        $out = [];
+        foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $r) {
+            $out[$r['d']] = (float) $r['net'];
+        }
+        return $out;
+    }
+
+    /**
+     * Dépenses exécutées par catégorie et par jour depuis $since (pour filtrer
+     * la période côté client sans nouvelle requête).
+     *
+     * @return list<array{d: string, category: string, total: float}>
+     */
+    public function expensesByCategorySince(int $accountId, string $since): array
+    {
+        $stmt = $this->getPdo()->prepare(
+            "SELECT DATE(COALESCE(scheduled_at, created_at)) AS d, category, SUM(amount) AS total
+             FROM `{$this->table}`
+             WHERE account_id = ? AND type = 'expense'
+               AND (scheduled_at IS NULL OR scheduled_at <= CURRENT_TIMESTAMP)
+               AND COALESCE(scheduled_at, created_at) >= ?
+             GROUP BY d, category"
+        );
+        $stmt->execute([$accountId, $since]);
+        return array_map(fn ($r) => ['d' => $r['d'], 'category' => (string) $r['category'], 'total' => (float) $r['total']],
+            $stmt->fetchAll(\PDO::FETCH_ASSOC));
+    }
+
     public function getTotalIncome(int $accountId, bool $currentOnly = false): float
     {
         $transactions = $this->findBy(['account_id' => (string) $accountId]);
