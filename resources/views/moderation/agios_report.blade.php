@@ -417,7 +417,7 @@ function balClass(float $v, float $limit): string {
                         <div class="agios-ep-taeg-field">
                             <label>TAEG&nbsp;(%)</label>
                             <input type="number" id="ep{!! $i !!}TaegRate" min="0.01" step="0.01"
-                                   placeholder="ex.&nbsp;15.00" oninput="agiosEpCalc({!! $i !!})"
+                                   placeholder="ex.&nbsp;15,00" oninput="agiosEpCalc({!! $i !!})"
                                    style="width:90px;">
                         </div>
                         <div class="agios-ep-taeg-field">

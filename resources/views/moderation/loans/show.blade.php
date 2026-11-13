@@ -447,7 +447,7 @@ $isOrphaned = empty($loan['account_id']);
                     <span style="font-weight:400;color:var(--text-muted)"> — 0 pour supprimer</span>
                 </label>
                 <input type="number" id="modal-penalty-amount" name="penalty"
-                       class="form-control" min="0" step="0.01" placeholder="0.00">
+                       class="form-control" min="0" step="0.01" placeholder="0,00">
             </div>
             <div style="background:var(--light,#f3f4f6);border-radius:6px;padding:0.75rem;margin-bottom:1.25rem;font-size:0.84rem">
                 <div style="display:flex;justify-content:space-between;margin-bottom:0.25rem">
@@ -508,7 +508,7 @@ $isOrphaned = empty($loan['account_id']);
                     <span style="font-weight:400;color:var(--text-muted)"> — optionnel</span>
                 </label>
                 <input type="number" id="modal-reschedule-penalty" name="penalty"
-                       class="form-control" min="0" step="0.01" value="0" placeholder="0.00">
+                       class="form-control" min="0" step="0.01" value="0" placeholder="0,00">
             </div>
             <div style="background:var(--light,#f3f4f6);border-radius:6px;padding:0.75rem;margin-bottom:1.25rem;font-size:0.84rem">
                 <div style="display:flex;justify-content:space-between;margin-bottom:0.25rem">

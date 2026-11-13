@@ -26,6 +26,16 @@ class LoanSimulationRepository extends Repository
     // ── Référentiel des types de crédits ─────────────────────────────────────
 
     /**
+     * Qualificatif du type de crédit, sans le mot « Crédit » (« personnel »,
+     * « immobilier »…), pour les phrases qui contiennent déjà « crédit ».
+     */
+    public static function typeQualifier(string $type): string
+    {
+        $label = self::getTypes()[$type]['label'] ?? $type;
+        return (string) preg_replace('/^Crédit\s+/u', '', $label);
+    }
+
+    /**
      * Retourne les types de crédits disponibles avec leurs paramètres.
      *
      * @return array<string, array{label: string, rate: float, min_months: int, max_months: int, min_amount: float, max_amount: float}>

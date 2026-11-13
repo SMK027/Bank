@@ -89,7 +89,7 @@
                 <div class="form-group">
                     <label for="annual_rate" class="form-label">Taux annuel (%) <span style="color:var(--danger)">*</span></label>
                     <input type="number" id="annual_rate" name="annual_rate" class="form-control"
-                           min="0" max="100" step="0.01" placeholder="Ex : 5.50" required>
+                           min="0" max="100" step="0.01" placeholder="Ex : 5,50" required>
                     <small class="form-text" style="color:var(--text-muted)">Modifiable après octroi pour appliquer une réduction commerciale.</small>
                 </div>
             </div>

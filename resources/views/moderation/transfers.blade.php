@@ -57,7 +57,7 @@
             </div>
             <div>
                 <label style="font-size:0.76rem;font-weight:600;margin-bottom:2px;display:block">Montant min.</label>
-                <input type="number" id="tf-amount-min" class="form-control" style="font-size:0.82rem;padding:0.3rem 0.5rem;height:auto" min="0" step="0.01" placeholder="0.00">
+                <input type="number" id="tf-amount-min" class="form-control" style="font-size:0.82rem;padding:0.3rem 0.5rem;height:auto" min="0" step="0.01" placeholder="0,00">
             </div>
             <div>
                 <label style="font-size:0.76rem;font-weight:600;margin-bottom:2px;display:block">Montant max.</label>

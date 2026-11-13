@@ -170,7 +170,7 @@ $personalSenderSharedAccounts = array_values(array_filter($sharedAccounts, fn(ar
                         <div class="form-group">
                             <label for="amount-p" class="form-label">Montant</label>
                             <input type="number" id="amount-p" name="amount" class="form-control"
-                                   inputmode="decimal" placeholder="0.00" min="0.01" step="0.01" required>
+                                   inputmode="decimal" placeholder="0,00" min="0.01" step="0.01" required>
                         </div>
                         <div class="form-group">
                             <label for="motif-p" class="form-label">Motif <span class="text-muted">(optionnel)</span></label>
@@ -329,7 +329,7 @@ $personalSenderSharedAccounts = array_values(array_filter($sharedAccounts, fn(ar
                             <label for="amount-m" class="form-label">Montant</label>
                             <input type="number" id="amount-m" name="amount" class="form-control"
                                    inputmode="decimal"
-                                   placeholder="0.00" min="0.01" step="0.01" required>
+                                   placeholder="0,00" min="0.01" step="0.01" required>
                         </div>
                         <div class="form-group">
                             <label for="motif-m" class="form-label">Motif <span class="text-muted">(optionnel)</span></label>

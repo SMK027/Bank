@@ -146,7 +146,7 @@ class ModerationLoanController extends Controller
         );
 
         // Notification à l'utilisateur
-        $typeLabel = $types[$loanType]['label'];
+        $typeLabel = LoanSimulationRepository::typeQualifier($loanType);
         $this->notifModel->notify(
             $ownerId,
             'loan_offered',
@@ -395,7 +395,7 @@ class ModerationLoanController extends Controller
             return;
         }
 
-        $typeLabel = LoanSimulationRepository::getTypes()[$loan['loan_type']]['label'] ?? $loan['loan_type'];
+        $typeLabel = LoanSimulationRepository::typeQualifier((string) $loan['loan_type']);
 
         AuditLogRepository::log($modId, AuditLogRepository::ACTION_LOAN_INSTALLMENT_RESCHEDULED, [
             'installment_id' => $installmentId,
@@ -482,7 +482,7 @@ class ModerationLoanController extends Controller
         ], targetAccountId: (int) $loan['account_id']);
 
         $ownerId   = (int) ($loan['user_id'] ?? 0);
-        $typeLabel = LoanSimulationRepository::getTypes()[$loan['loan_type']]['label'] ?? $loan['loan_type'];
+        $typeLabel = LoanSimulationRepository::typeQualifier((string) $loan['loan_type']);
         if ($ownerId) {
             $msg = $penalty > 0
                 ? sprintf(
@@ -598,7 +598,7 @@ class ModerationLoanController extends Controller
             'new_account'     => $newAccount['name'] ?? '?',
         ], targetAccountId: $newAccountId, targetUserId: (int) $loan['user_id']);
 
-        $typeLabel = LoanSimulationRepository::getTypes()[$loan['loan_type']]['label'] ?? $loan['loan_type'];
+        $typeLabel = LoanSimulationRepository::typeQualifier((string) $loan['loan_type']);
         $this->notifModel->notify(
             (int) $loan['user_id'],
             'loan_account_reassigned',
@@ -637,7 +637,7 @@ class ModerationLoanController extends Controller
         $accountId = (int) $loan['account_id'];
         $userId    = (int) $loan['user_id'];
         $amount    = (float) $loan['amount'];
-        $typeLabel = LoanSimulationRepository::getTypes()[$loan['loan_type']]['label'] ?? $loan['loan_type'];
+        $typeLabel = LoanSimulationRepository::typeQualifier((string) $loan['loan_type']);
 
         // ── 1. Si les fonds ont été versés lors de l'acceptation, les récupérer ──
         $debitTxId = null;
@@ -746,7 +746,7 @@ class ModerationLoanController extends Controller
         $accountId  = (int) $loan['account_id'];
         $userId     = (int) $loan['user_id'];
         $amount     = (float) $installment['amount'];
-        $typeLabel  = LoanSimulationRepository::getTypes()[$loan['loan_type']]['label'] ?? $loan['loan_type'];
+        $typeLabel  = LoanSimulationRepository::typeQualifier((string) $loan['loan_type']);
 
         $refundTxId = $this->transactionModel->addTransaction(
             $accountId,

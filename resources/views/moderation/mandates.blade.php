@@ -198,7 +198,7 @@
                 <div class="form-group">
                     <label class="form-label">Montant (€)</label>
                     <input type="number" name="amount" id="edit-amount" class="form-control"
-                           min="0.01" step="0.01" required placeholder="0.00">
+                           min="0.01" step="0.01" required placeholder="0,00">
                 </div>
                 <div class="form-group">
                     <label class="form-label">Type</label>

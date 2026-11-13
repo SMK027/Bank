@@ -197,7 +197,7 @@ class LoanController extends Controller
 
         $account   = $this->accountModel->find((int) $loan['account_id']);
         $types     = LoanSimulationRepository::getTypes();
-        $typeLabel = $types[$loan['loan_type']]['label'] ?? $loan['loan_type'];
+        $typeLabel = LoanSimulationRepository::typeQualifier((string) $loan['loan_type']);
 
         // Créditer le compte uniquement si disburse_funds = 1
         $txId = null;

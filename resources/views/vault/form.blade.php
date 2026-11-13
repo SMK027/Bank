@@ -94,7 +94,7 @@
                     </label>
                     <input type="number" id="vault-amount" name="amount"
                            class="form-control" inputmode="decimal"
-                           min="0.01" step="0.01" placeholder="0.00" required>
+                           min="0.01" step="0.01" placeholder="0,00" required>
                     <!-- Indicateur solde disponible pour les décaissements -->
                     <span id="vault-balance-hint" class="form-hint" style="display:none;">
                         Solde disponible : <strong>{!! fmt_amount_smart($balance) !!} {{ $account['currency'] }}</strong>

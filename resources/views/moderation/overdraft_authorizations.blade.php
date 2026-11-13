@@ -93,7 +93,7 @@ $__accountsJson = json_encode(array_values(array_map(function ($a) {
                 <div class="form-group" style="margin:0;">
                     <label class="form-label">Limite supplémentaire <span class="text-danger">*</span></label>
                     <input type="number" name="extra_limit" class="form-control"
-                           min="0.01" step="0.01" placeholder="Ex : 500.00" required>
+                           min="0.01" step="0.01" placeholder="Ex : 500,00" required>
                     <span class="form-hint">Montant ajouté par-dessus le découvert existant</span>
                 </div>
 

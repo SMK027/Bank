@@ -51,7 +51,7 @@
                         <label for="vi-amount" class="form-label">Montant ({{ $account['currency'] }})</label>
                         <input type="number" id="vi-amount" name="amount"
                                class="form-control" inputmode="decimal"
-                               min="0.01" step="0.01" placeholder="0.00" required>
+                               min="0.01" step="0.01" placeholder="0,00" required>
                     </div>
                     <div class="form-group">
                         <label for="vi-category" class="form-label">Catégorie</label>
@@ -189,7 +189,7 @@
                     <div class="form-group">
                         <label for="amount" class="form-label">Montant</label>
                         <input type="number" id="amount" name="amount" class="form-control"
-                               inputmode="decimal" placeholder="0.00" min="0.01" step="0.01" required>
+                               inputmode="decimal" placeholder="0,00" min="0.01" step="0.01" required>
                     </div>
                 </div>
                 <div class="form-row">
@@ -558,7 +558,7 @@
                         <div style="display:flex;align-items:center;gap:0.5rem;">
                             <input type="number" id="mod-amount" name="amount"
                                    step="0.01" required
-                                   placeholder="ex. -25.00 ou 50.00"
+                                   placeholder="ex. -25,00 ou 50,00"
                                   
                                    class="form-control flex-1"
                                    oninput="modTxPreview()">
@@ -641,7 +641,7 @@
                     <div class="form-group">
                         <label for="dd-amount" class="form-label">Montant</label>
                         <input type="number" id="dd-amount" name="amount" class="form-control"
-                               inputmode="decimal" placeholder="0.00" min="0.01" step="0.01" required>
+                               inputmode="decimal" placeholder="0,00" min="0.01" step="0.01" required>
                     </div>
                     <div class="form-group">
                         <label for="dd-category" class="form-label">Catégorie</label>

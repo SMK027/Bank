@@ -82,7 +82,7 @@
                     <input type="number" id="cap" name="cap" class="form-control"
                            inputmode="decimal"
                            value="{{ (string) ($account['cap'] ?? '') }}"
-                           min="0" step="0.01" placeholder="Ex : 50000.00">
+                           min="0" step="0.01" placeholder="Ex : 50000,00">
                     <span class="form-hint">Solde maximum autorisé (0 ou vide = pas de plafond)</span>
                 </div>
                 @endif
@@ -91,7 +91,7 @@
                     <input type="number" id="balance_alert_threshold" name="balance_alert_threshold" class="form-control"
                            inputmode="decimal"
                            value="{{ (string) ($account['balance_alert_threshold'] ?? '') }}"
-                           min="0" step="0.01" placeholder="Ex : 500.00">
+                           min="0" step="0.01" placeholder="Ex : 500,00">
                     <span class="form-hint">Notification envoyée lorsque le solde passe sous ce seuil. Laisser vide pour désactiver.</span>
                 </div>
 
@@ -109,7 +109,7 @@
                     <input type="number" id="interest_rate" name="interest_rate" class="form-control"
                            inputmode="decimal"
                            value="{{ $currentInterestRatePct }}"
-                           step="0.0001" placeholder="Ex : 3.00"
+                           step="0.0001" placeholder="Ex : 3,00"
                            @if (!empty($isInternal))
                            @elseif ($maxRate !== null)
                            max="{!! htmlspecialchars(number_format($maxRate * 100, 4, '.', ''), ENT_QUOTES) !!}"

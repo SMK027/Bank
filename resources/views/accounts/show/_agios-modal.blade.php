@@ -56,7 +56,7 @@
                 </label>
                 <div class="agios-amount-row">
                     <input type="number" name="amount" id="agiosAmount"
-                           min="0.01" step="0.01" required placeholder="0.00">
+                           min="0.01" step="0.01" required placeholder="0,00">
                     <span class="agios-currency-tag">{{ $account['currency'] }}</span>
                 </div>
             </div>
@@ -67,13 +67,13 @@
                     <div class="agios-field">
                         <label>TAEG&nbsp;(%)</label>
                         <input type="number" id="agiosTaegRate" min="0.01" step="0.01"
-                               placeholder="ex.&nbsp;15.00" oninput="agiosCalcTaeg()">
+                               placeholder="ex.&nbsp;15,00" oninput="agiosCalcTaeg()">
                     </div>
                     <div class="agios-field">
                         <label>Capital&nbsp;({{ $account['currency'] }})</label>
                         <input type="number" id="agiosTaegCapital" min="0.01" step="0.01"
                                value="{!! $currentOverdraft > 0 ? $currentOverdraft : '' !!}"
-                               placeholder="0.00" oninput="agiosCalcTaeg()">
+                               placeholder="0,00" oninput="agiosCalcTaeg()">
                     </div>
                     <div class="agios-field">
                         <label>Durée&nbsp;(jours)</label>

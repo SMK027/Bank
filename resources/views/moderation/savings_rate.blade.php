@@ -78,7 +78,7 @@ foreach (Account::TYPES as $key => $def) { $typeMap[$key] = $def['label']; }
                             <input type="number" name="rate" class="form-control"
                                    style="padding:0.3rem 0.5rem;font-size:0.85rem;width:100px;"
                                    min="0" max="100" step="0.01" required
-                                   placeholder="Ex : 3.00"
+                                   placeholder="Ex : 3,00"
                                    value="{!! $current ? htmlspecialchars(number_format((float) $current['rate'] * 100, 2, '.', ''), ENT_QUOTES) : '' !!}">
                             <input type="date" name="effective_date" class="form-control"
                                    style="padding:0.3rem 0.5rem;font-size:0.85rem;width:145px;"
