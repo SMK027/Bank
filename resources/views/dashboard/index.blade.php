@@ -15,10 +15,6 @@ $eventAccountsCount = count($ownEventAccounts) + count($internalEventAccounts) +
 @endphp
 
 @php
-$pendingDelta = 0.0;
-foreach ($ownRegularAccounts as $a) {
-    $pendingDelta += (float) ($a['future_balance'] ?? $a['balance']) - (float) $a['balance'];
-}
 @endphp
 
 <div class="page-header">
@@ -33,12 +29,23 @@ foreach ($ownRegularAccounts as $a) {
 
 <!-- Synthèse -->
 <div class="stats-grid">
+    @php $__sym = ['EUR' => '€', 'USD' => '$', 'GBP' => '£', 'CHF' => 'CHF', 'CAD' => 'CA$', 'JPY' => '¥', 'XOF' => 'CFA', 'MAD' => 'DH']; @endphp
     <div class="stat-card stat-card--hero">
         <div class="stat-label">Solde total personnel</div>
-        <div class="stat-value">{!! fmt_amount_smart($totalBalance) !!} €</div>
-        @if (abs($pendingDelta) > 0.001)
-            <div class="stat-sub"><i class="bi bi-clock" aria-hidden="true"></i> {!! $pendingDelta > 0 ? '+' : '' !!}{!! fmt_amount_smart($pendingDelta) !!} € à venir</div>
-        @endif
+        @forelse ($totalsByCurrency as $cur => $t)
+            @if ($loop->first)
+                <div class="stat-value">{!! fmt_amount_smart($t['balance']) !!} {{ $__sym[$cur] ?? $cur }}</div>
+                @if (abs($t['pending']) > 0.001)
+                    <div class="stat-sub"><i class="bi bi-clock" aria-hidden="true"></i> {{ $t['pending'] > 0 ? '+' : '' }}{!! fmt_amount_smart($t['pending']) !!} {{ $__sym[$cur] ?? $cur }} à venir</div>
+                @endif
+            @else
+                <div class="stat-sub stat-sub--currency">+ {!! fmt_amount_smart($t['balance']) !!} {{ $__sym[$cur] ?? $cur }}
+                    @if (abs($t['pending']) > 0.001)({{ $t['pending'] > 0 ? '+' : '' }}{!! fmt_amount_smart($t['pending']) !!} à venir)@endif
+                </div>
+            @endif
+        @empty
+            <div class="stat-value">0,00 €</div>
+        @endforelse
     </div>
     <div class="stat-card">
         <div class="stat-label">Mes comptes</div>

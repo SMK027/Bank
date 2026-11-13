@@ -38,3 +38,8 @@ Schedule::command('bank:process-card-resets')
 Schedule::command('bank:loan-due-reminders')
     ->dailyAt('08:00')
     ->appendOutputTo(base_path('data/loan-reminders-cron.log'));
+
+// Contrôle de cohérence des données — tous les jours à 03h00
+Schedule::command('bank:check-integrity --details')
+    ->dailyAt('03:00')
+    ->appendOutputTo(base_path('data/integrity-check.log'));

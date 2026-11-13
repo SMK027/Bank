@@ -3,6 +3,7 @@
 namespace App\Batch;
 
 use App\Repositories\AccountAccessRepository;
+use Illuminate\Support\Facades\DB;
 use App\Repositories\AccountRepository;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\DirectDebitRepository;
@@ -147,6 +148,13 @@ class AccountClosures extends BatchProcess
 
                 /* ── 6. Supprimer le compte ─────────────────────────────────────── */
                 $accountModel->delete($accountId);
+
+                // Les clés étrangères nettoient les références (paiements, intérêts,
+                // prélèvements…) ; les liens des notifications sont du texte.
+                DB::update(
+                    "UPDATE notifications SET link = NULL WHERE link = ? OR link LIKE ? OR link LIKE ? OR link LIKE ?",
+                    ["/accounts/{$accountId}", "/accounts/{$accountId}/%", "/accounts/{$accountId}?%", "/accounts/{$accountId}#%"]
+                );
 
                 /* ── 7. Journaliser ─────────────────────────────────────────────── */
                 AuditLogRepository::log(

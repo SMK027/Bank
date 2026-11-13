@@ -52,13 +52,19 @@ class DashboardController extends Controller
         $applyBalances($internalAccounts);
         $applyBalances($sharedAccounts);
 
-        $totalBalance = 0.0;
+        // Totaux par devise : additionner des euros et des dollars n'a pas de sens.
+        $totalsByCurrency = [];
         foreach ($ownAccounts as $account) {
             if (($account['type'] ?? '') === 'event') {
                 continue;
             }
-            $totalBalance += $account['balance'];
+            $cur = (string) $account['currency'];
+            $totalsByCurrency[$cur] ??= ['balance' => 0.0, 'pending' => 0.0];
+            $totalsByCurrency[$cur]['balance'] += (float) $account['balance'];
+            $totalsByCurrency[$cur]['pending'] += (float) ($account['future_balance'] ?? $account['balance']) - (float) $account['balance'];
         }
+        // Devise principale en premier (EUR, puis par montant décroissant)
+        uksort($totalsByCurrency, fn ($x, $y) => [$x !== 'EUR', -abs($totalsByCurrency[$x]['balance'])] <=> [$y !== 'EUR', -abs($totalsByCurrency[$y]['balance'])]);
 
         $user    = (new UserRepository())->find($userId);
         $isMinor = UserRepository::isMinorFromDate($user['birth_date'] ?? null);
@@ -69,7 +75,7 @@ class DashboardController extends Controller
             'ownAccounts'      => $ownAccounts,
             'internalAccounts' => $internalAccounts,
             'sharedAccounts'   => $sharedAccounts,
-            'totalBalance'     => $totalBalance,
+            'totalsByCurrency' => $totalsByCurrency,
             'isMinor'          => $isMinor,
             'eventLeaderboard' => $eventLeaderboard,
             'savingsGoals'     => (new \App\Repositories\SavingsGoalRepository())->forAccounts(
