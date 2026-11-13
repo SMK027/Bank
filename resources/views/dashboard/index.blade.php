@@ -32,20 +32,23 @@ $eventAccountsCount = count($ownEventAccounts) + count($internalEventAccounts) +
     @php $__sym = ['EUR' => '€', 'USD' => '$', 'GBP' => '£', 'CHF' => 'CHF', 'CAD' => 'CA$', 'JPY' => '¥', 'XOF' => 'CFA', 'MAD' => 'DH']; @endphp
     <div class="stat-card stat-card--hero">
         <div class="stat-label">Solde total personnel</div>
-        @forelse ($totalsByCurrency as $cur => $t)
-            @if ($loop->first)
-                <div class="stat-value">{!! fmt_amount_smart($t['balance']) !!} {{ $__sym[$cur] ?? $cur }}</div>
-                @if ($t['pending_debits'] > 0.001)
-                    <div class="stat-sub" title="Solde après toutes les opérations débitrices à venir ({{ fmt_number($t['pending_debits']) }} {{ $cur }} de débits)"><i class="bi bi-clock" aria-hidden="true"></i> À venir : {!! fmt_amount_smart($t['balance'] - $t['pending_debits']) !!} {{ $__sym[$cur] ?? $cur }}</div>
-                @endif
-            @else
-                <div class="stat-sub stat-sub--currency">+ {!! fmt_amount_smart($t['balance']) !!} {{ $__sym[$cur] ?? $cur }}
-                    @if ($t['pending_debits'] > 0.001)(à venir : {!! fmt_amount_smart($t['balance'] - $t['pending_debits']) !!})@endif
-                </div>
-            @endif
-        @empty
-            <div class="stat-value">0,00 €</div>
-        @endforelse
+        @php
+            $g    = $grandTotal;
+            $gSym = $__sym[$g['currency']] ?? $g['currency'];
+            $multi = count($g['breakdown']) > 1 || !empty($g['unconverted']);
+            $detail = collect($g['breakdown'])->map(fn ($b, $c) => fmt_number($b['balance']) . ' ' . $c
+                . ($c !== $g['currency'] ? ' (1 ' . $c . ' = ' . number_format($b['rate'], 4, ',', ' ') . ' ' . $g['currency'] . ')' : ''))->implode(' · ');
+        @endphp
+        <div class="stat-value" @if ($multi) title="Converti aux taux en vigueur : {{ $detail }}" @endif>{!! fmt_amount_smart($g['balance']) !!} {{ $gSym }}</div>
+        @if ($g['pending_debits'] > 0.001)
+            <div class="stat-sub" title="Solde après toutes les opérations débitrices à venir ({{ fmt_number($g['pending_debits']) }} {{ $g['currency'] }} de débits)"><i class="bi bi-clock" aria-hidden="true"></i> À venir : {!! fmt_amount_smart($g['balance'] - $g['pending_debits']) !!} {{ $gSym }}</div>
+        @endif
+        @if (count($g['breakdown']) > 1)
+            <div class="stat-sub stat-sub--currency"><i class="bi bi-currency-exchange" aria-hidden="true"></i> Toutes devises converties en {{ $g['currency'] }}</div>
+        @endif
+        @foreach ($g['unconverted'] as $cur => $t)
+            <div class="stat-sub stat-sub--currency" title="Taux de change indisponible : montant non converti">+ {!! fmt_amount_smart($t['balance']) !!} {{ $__sym[$cur] ?? $cur }} (non converti)</div>
+        @endforeach
     </div>
     <div class="stat-card">
         <div class="stat-label">Mes comptes</div>

@@ -8,6 +8,7 @@ use App\Repositories\AccountRepository;
 use App\Repositories\EventAccountUpgradeRepository;
 use App\Repositories\TransactionRepository;
 use App\Repositories\UserRepository;
+use App\Services\CurrencyConverter;
 
 class DashboardController extends Controller
 {
@@ -66,6 +67,7 @@ class DashboardController extends Controller
         }
         // Devise principale en premier (EUR, puis par montant décroissant)
         uksort($totalsByCurrency, fn ($x, $y) => [$x !== 'EUR', -abs($totalsByCurrency[$x]['balance'])] <=> [$y !== 'EUR', -abs($totalsByCurrency[$y]['balance'])]);
+        $grandTotal = $this->convertTotals($totalsByCurrency, 'EUR');
 
         $user    = (new UserRepository())->find($userId);
         $isMinor = UserRepository::isMinorFromDate($user['birth_date'] ?? null);
@@ -77,11 +79,44 @@ class DashboardController extends Controller
             'internalAccounts' => $internalAccounts,
             'sharedAccounts'   => $sharedAccounts,
             'totalsByCurrency' => $totalsByCurrency,
+            'grandTotal'       => $grandTotal,
             'isMinor'          => $isMinor,
             'eventLeaderboard' => $eventLeaderboard,
             'savingsGoals'     => (new \App\Repositories\SavingsGoalRepository())->forAccounts(
                 array_map(fn ($a) => (int) $a['id'], array_merge($ownAccounts, $sharedAccounts))
             ),
         ]);
+    }
+
+    /**
+     * Regroupe les totaux par devise en un total unique dans la devise de
+     * référence, aux taux en vigueur (cache 6 h, dernier taux connu sinon).
+     * Une devise dont le taux est indisponible reste listée à part plutôt
+     * que d'être ignorée.
+     *
+     * @return array{currency: string, balance: float, pending_debits: float,
+     *               breakdown: array<string, array{balance: float, rate: float}>,
+     *               unconverted: array<string, array{balance: float, pending_debits: float}>}
+     */
+    private function convertTotals(array $totalsByCurrency, string $target): array
+    {
+        $converter = new CurrencyConverter();
+        $result    = ['currency' => $target, 'balance' => 0.0, 'pending_debits' => 0.0, 'breakdown' => [], 'unconverted' => []];
+
+        foreach ($totalsByCurrency as $cur => $t) {
+            try {
+                $rate = $converter->getRate((string) $cur, $target);
+            } catch (\Throwable) {
+                $result['unconverted'][$cur] = $t;
+                continue;
+            }
+            $result['balance']        += $t['balance'] * $rate;
+            $result['pending_debits'] += $t['pending_debits'] * $rate;
+            $result['breakdown'][$cur] = ['balance' => $t['balance'], 'rate' => $rate];
+        }
+        $result['balance']        = round($result['balance'], 2);
+        $result['pending_debits'] = round($result['pending_debits'], 2);
+
+        return $result;
     }
 }
