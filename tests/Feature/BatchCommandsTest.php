@@ -14,7 +14,9 @@ class BatchCommandsTest extends FeatureTestCase
 
     public function test_donnees_de_reference_presentes(): void
     {
-        $this->assertDatabaseCount('feature_flags', 20);
+        $this->assertGreaterThanOrEqual(20, \Illuminate\Support\Facades\DB::table('feature_flags')->count());
+        $this->assertDatabaseHas('feature_flags', ['flag_key' => 'auth.login', 'enabled' => 1]);
+        $this->assertDatabaseHas('feature_flags', ['flag_key' => 'moderation.time_travel', 'enabled' => 0]);
         $this->assertDatabaseHas('pos_status', ['id' => 1]);
     }
 }

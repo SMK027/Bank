@@ -29,6 +29,7 @@ use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SavingsInterestController;
 use App\Http\Controllers\SupervisorController;
 use App\Http\Controllers\TicketController;
+use App\Http\Controllers\TimeAdvanceController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\TransferController;
 use App\Http\Controllers\VaultController;
@@ -196,6 +197,7 @@ Route::post('/moderation/accounts/{id}/disable', [ModerationController::class, '
 Route::post('/moderation/accounts/{id}/enable', [ModerationController::class, 'enableAccount'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/accounts/{id}/toggle-deferred-debit', [ModerationController::class, 'toggleDeferredDebit'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/accounts/force-closures', [ModerationController::class, 'forceCloseAccounts'])->middleware(['bank.auth', 'moderator']);
+Route::post('/moderation/time-advance', [TimeAdvanceController::class, 'run'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/deferred-debits/force-process', [ModerationController::class, 'forceProcessDeferredDebits'])->middleware(['bank.auth', 'moderator']);
 
 // Prélèvements

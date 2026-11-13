@@ -41,6 +41,22 @@
     </a>
 </section>
 
+@if (feature_enabled('moderation.time_travel', false))
+<section class="card card-static mb-2 time-advance" aria-labelledby="ta-title">
+    <div class="card-body time-advance__body">
+        <div>
+            <h3 id="ta-title"><i class="bi bi-fast-forward" aria-hidden="true"></i> Simulation : avancer le temps</h3>
+            <p class="text-muted text-small">Rapproche toutes les échéances futures (virements, prélèvements, mandats, débits différés, crédits) puis exécute les traitements. <strong>Irréversible.</strong></p>
+        </div>
+        <form method="POST" action="/moderation/time-advance" class="time-advance__form">
+            @csrf
+            <button type="submit" name="days" value="7" class="btn btn-outline btn-sm" onclick="return confirm('Avancer le temps de 7 jours pour toute la plateforme ? Cette action est irréversible.')">+ 7 jours</button>
+            <button type="submit" name="days" value="30" class="btn btn-primary btn-sm" onclick="return confirm('Avancer le temps de 30 jours pour toute la plateforme ? Cette action est irréversible.')">+ 30 jours</button>
+        </form>
+    </div>
+</section>
+@endif
+
 @if (!empty($k['overdrawn']))
 <section class="card card-static mb-2" id="kpi-overdrawn" aria-labelledby="overdrawn-title">
     <div class="card-header"><h3 id="overdrawn-title"><i class="bi bi-exclamation-triangle text-danger" aria-hidden="true"></i> Comptes au-delà du découvert autorisé</h3></div>
