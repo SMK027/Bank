@@ -5675,3 +5675,13 @@ select:focus-visible, input:focus-visible, textarea:focus-visible {
 .info-tile { background: var(--gray-lighter); border-radius: var(--border-radius-sm); padding: 0.45rem 0.85rem; flex: 1; min-width: 100px; }
 .btn-xs { padding: 0.15rem 0.35rem; font-size: 0.72rem; }
 .empty-inline-center { text-align: center; color: var(--gray); padding: 1rem 0; }
+
+/* Bénéficiaires */
+.benef-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.benef-list { list-style: none; margin: 0; padding: 0; }
+.benef-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.65rem 0; border-bottom: 1px solid var(--gray-lighter); }
+.benef-row:last-child { border-bottom: 0; }
+.benef-row form { margin: 0; }
+.benef-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.benef-row__main small { color: var(--gray); font-size: 0.8rem; }
+@media (max-width: 860px) { .benef-layout { grid-template-columns: 1fr; } }

@@ -56,10 +56,10 @@ $personalSenderSharedAccounts = array_values(array_filter($sharedAccounts, fn(ar
                  ════════════════════════════════════════════════════════════ -->
             <div id="tab-personal" style="{!! ($isMod && $activeTab !== 'personal') ? 'display:none' : '' !!}">
 
-                @if (count($personalAccounts) < 2)
+                @if (count($personalAccounts) < 2 && (empty($beneficiaries) || count($personalAccounts) < 1))
                     <div class="alert alert-warning">
                         <i class="bi bi-exclamation-triangle"></i>
-                        Vous devez avoir accès à au moins deux comptes pour effectuer un virement.
+                        Pour faire un virement, il faut au moins deux comptes, ou un compte et un <a href="/beneficiaries">bénéficiaire</a>.
                     </div>
                 @else
 
@@ -128,6 +128,18 @@ $personalSenderSharedAccounts = array_values(array_filter($sharedAccounts, fn(ar
                                                 data-internal="{!! !empty($acc['internal']) ? '1' : '0' !!}">
                                             {{ $acc['name'] }}
                                             ({!! fmt_amount_smart((float) ($acc['balance'] ?? 0)) !!} {{ $acc['currency'] }})
+                                        </option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
+                            @if (!empty($beneficiaries))
+                                <optgroup label="Bénéficiaires">
+                                    @foreach ($beneficiaries as $b)
+                                        <option value="b:{{ (int) $b['beneficiary_user_id'] }}"
+                                                data-currency="{{ $b['receiving_account']['currency'] }}"
+                                                data-internal="0"
+                                                @selected(($preselectBeneficiary ?? 0) === (int) $b['beneficiary_user_id'])>
+                                            {{ $b['label'] ?: $b['username'] }} (compte principal, {{ $b['receiving_account']['currency'] }})
                                         </option>
                                     @endforeach
                                 </optgroup>
@@ -514,10 +526,23 @@ $personalSenderSharedAccounts = array_values(array_filter($sharedAccounts, fn(ar
             var isInt     = selOpt && selOpt.value && selOpt.dataset.internal === '1';
             var prevOther = otherSel.value;
             otherSel.innerHTML = '';
+            var groups = {};
             allOpts.forEach(function (opt) {
                 if (!opt.value) { otherSel.appendChild(opt.cloneNode(true)); return; }
                 var optInt = opt.dataset.internal === '1';
-                if (isInt === optInt) { otherSel.appendChild(opt.cloneNode(true)); }
+                if (isInt !== optInt) return;
+                // Conserver le groupe d'origine (Mes comptes, Bénéficiaires…)
+                var parent = opt.parentNode;
+                var target = otherSel;
+                if (parent && parent.tagName === 'OPTGROUP') {
+                    if (!groups[parent.label]) {
+                        groups[parent.label] = document.createElement('optgroup');
+                        groups[parent.label].label = parent.label;
+                        otherSel.appendChild(groups[parent.label]);
+                    }
+                    target = groups[parent.label];
+                }
+                target.appendChild(opt.cloneNode(true));
             });
             // Restaurer la sélection si encore disponible
             if (prevOther && otherSel.querySelector('option[value="' + prevOther + '"]')) {

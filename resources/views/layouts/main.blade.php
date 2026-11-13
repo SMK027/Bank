@@ -53,6 +53,7 @@
                         'ops' => ['Opérations', 'bi-grid', array_values(array_filter([
                             ['/transfers/create', 'bi-arrow-left-right', 'Virement', 'Entre vos comptes ou vers un tiers'],
                             ['/transfers/recurring', 'bi-arrow-repeat', 'Virements permanents', 'Programmés et récurrents'],
+                            ['/beneficiaries', 'bi-person-lines-fill', 'Bénéficiaires', 'Vos amis enregistrés'],
                             ['/accounts/create', 'bi-plus-circle', 'Nouveau compte', 'Courant, épargne, joint…'],
                             ['/tickets', 'bi-ticket-perforated', 'Demandes', 'Support et réclamations'],
                             (is_professional() || is_moderator()) ? ['/pos', 'bi-shop', 'Terminal de paiement', 'Encaisser par carte'] : null,

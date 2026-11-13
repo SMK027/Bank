@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Repositories\AccountRepository;
+use App\Repositories\BeneficiaryRepository;
+use App\Repositories\FriendshipRepository;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\OverdraftAuthorizationRepository;
 use App\Repositories\GuardianshipRepository;
@@ -91,6 +93,11 @@ class TransferController extends Controller
             'ownAccounts'    => $ownAccounts,
             'sharedAccounts' => $sharedAccounts,
             'preselect'      => $preselect,
+            'beneficiaries'  => array_values(array_filter(
+                (new BeneficiaryRepository())->listForUser((int) $userId),
+                fn (array $b) => $b['receiving_account'] !== null
+            )),
+            'preselectBeneficiary' => (int) (request()->query('beneficiary') ?? 0),
             'isModerator'    => $this->isModerator(),
             'allAccountsJson'=> $allAccountsJson,
             'allUsers'       => $allUsers,
@@ -110,6 +117,24 @@ class TransferController extends Controller
         $toId        = (int) $data['to_account_id'];
         $isRecurring = (int) ($data['interval_days'] ?? 0) > 0;
         $modMode = $this->isModerator() && ($data['mode'] ?? '') === 'moderation';
+
+        // Destinataire choisi dans le carnet de bénéficiaires (« b:<id de l'ami> ») :
+        // résolu côté serveur vers le compte de réception principal de l'ami.
+        $viaBeneficiary = false;
+        if (!$modMode && str_starts_with((string) $data['to_account_id'], 'b:')) {
+            $benefUserId = (int) substr((string) $data['to_account_id'], 2);
+            $benefRepo   = new BeneficiaryRepository();
+            $receiving   = ($benefRepo->findForUser((int) $userId, $benefUserId)
+                && (new FriendshipRepository())->areFriends((int) $userId, $benefUserId))
+                ? $benefRepo->receivingAccountFor($benefUserId)
+                : null;
+            if (!$receiving) {
+                $this->setFlash('danger', 'Bénéficiaire invalide ou sans compte de réception actif.');
+                $this->redirect('/transfers/create');
+            }
+            $toId           = (int) $receiving['id'];
+            $viaBeneficiary = true;
+        }
 
         // Comptes identiques
         if ($fromId === $toId) {
@@ -135,7 +160,7 @@ class TransferController extends Controller
 
         // Vérifier que le compte destinataire existe et est accessible
         $toAccount = $this->accountModel->find($toId);
-        if (!$toAccount || (!$modMode && !$this->accountModel->hasAccess($toId, $userId))) {
+        if (!$toAccount || (!$modMode && !$viaBeneficiary && !$this->accountModel->hasAccess($toId, $userId))) {
             $this->setFlash('danger', 'Compte destinataire introuvable ou accès refusé.');
             $this->redirect('/transfers/create' . ($modMode ? '?tab=moderation' : ''));
             return;

@@ -6,6 +6,7 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\ApiClientController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BeneficiaryController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\CardController;
 use App\Http\Controllers\CheckbookController;
@@ -137,6 +138,9 @@ Route::get('/friends/list', [FriendController::class, 'listFriends'])->middlewar
 Route::post('/accounts/{accountId}/transactions/{transactionId}/split', [ExpenseSplitController::class, 'create'])->middleware(['bank.auth']);
 
 // --- Virements ---
+Route::get('/beneficiaries', [BeneficiaryController::class, 'index'])->middleware(['bank.auth']);
+Route::post('/beneficiaries', [BeneficiaryController::class, 'store'])->middleware(['bank.auth']);
+Route::post('/beneficiaries/{id}/delete', [BeneficiaryController::class, 'destroy'])->middleware(['bank.auth']);
 Route::get('/transfers/create', [TransferController::class, 'createForm'])->middleware(['bank.auth']);
 Route::post('/transfers/create', [TransferController::class, 'create'])->middleware(['bank.auth']);
 Route::get('/transfers/recurring', [TransferController::class, 'listRecurring'])->middleware(['bank.auth']);
