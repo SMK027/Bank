@@ -103,6 +103,7 @@ class ProfileController extends Controller
      */
     public function birthDateForm()
     {
+        $this->rejectIfBirthDateKnown();
 
         return $this->render('profile/birth_date', [
             'title' => 'Date de naissance requise',
@@ -110,10 +111,26 @@ class ProfileController extends Controller
     }
 
     /**
+     * La date de naissance se saisit une seule fois : ensuite, seule la
+     * modération peut la corriger (elle conditionne le statut mineur/majeur).
+     */
+    private function rejectIfBirthDateKnown(): void
+    {
+        $user = $this->userModel->find($this->getCurrentUserId());
+        if (!empty($user['birth_date'])) {
+            session()->put('birth_date_missing', false);
+            $this->setFlash('warning', 'Votre date de naissance est déjà enregistrée. Pour la corriger, contactez la modération via le support.');
+            $this->redirect('/profile');
+        }
+    }
+
+    /**
      * Enregistre la date de naissance (POST).
      */
     public function saveBirthDate()
     {
+
+        $this->rejectIfBirthDateKnown();
 
         $data      = $this->getPostData(['birth_date']);
         $birthDate = $data['birth_date'];

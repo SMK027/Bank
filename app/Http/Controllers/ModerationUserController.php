@@ -61,4 +61,32 @@ class ModerationUserController extends Controller
             'isSelf'     => $userId === (int) $this->getAuthenticatedUserId(),
         ]);
     }
+
+    /** Corrige la date de naissance d'un utilisateur (réservé à la modération). */
+    public function updateBirthDate(string $id)
+    {
+        $userId = (int) $id;
+        $users  = new UserRepository();
+        $user   = $users->find($userId);
+        if (!$user) {
+            $this->setFlash('danger', 'Utilisateur introuvable.');
+            $this->redirect('/moderation/users');
+        }
+
+        $raw    = trim((string) request()->post('birth_date', ''));
+        $parsed = \DateTime::createFromFormat('!Y-m-d', $raw);
+        if (!$parsed || $parsed->format('Y-m-d') !== $raw
+            || $parsed > new \DateTime('today') || $parsed < new \DateTime('-120 years')) {
+            $this->setFlash('danger', 'Date de naissance invalide.');
+            $this->redirect('/moderation/users/' . $userId);
+        }
+
+        $users->updateBirthDate($userId, $raw);
+        AuditLogRepository::log($this->getCurrentUserId(), 'user.birth_date_update',
+            ['username' => $user['username'], 'old' => $user['birth_date'] ?? null, 'new' => $raw],
+            targetUserId: $userId);
+
+        $this->setFlash('success', sprintf('Date de naissance de %s mise à jour : %s.', $user['username'], $parsed->format('d/m/Y')));
+        $this->redirect('/moderation/users/' . $userId);
+    }
 }

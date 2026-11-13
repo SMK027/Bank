@@ -181,6 +181,7 @@ Route::get('/moderation/transfers', [ModerationController::class, 'transfers'])-
 Route::post('/moderation/transfers/{id}/cancel', [ModerationController::class, 'cancelTransfer'])->middleware(['bank.auth', 'moderator']);
 Route::get('/moderation/users', [ModerationController::class, 'users'])->middleware(['bank.auth', 'moderator']);
 Route::get('/moderation/users/{id}', [ModerationUserController::class, 'show'])->whereNumber('id')->middleware(['bank.auth', 'moderator']);
+Route::post('/moderation/users/{id}/birth-date', [ModerationUserController::class, 'updateBirthDate'])->whereNumber('id')->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/users/{id}/role', [ModerationController::class, 'setRole'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/users/{id}/control/start', [ModerationController::class, 'startUserControl'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/users/control/stop', [ModerationController::class, 'stopUserControl'])->middleware(['bank.auth', 'moderator']);

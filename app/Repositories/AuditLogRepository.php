@@ -203,6 +203,8 @@ class AuditLogRepository extends Repository
         'pos.disable'              => 'TPE désactivé',
         'pos.enable'               => 'TPE réactivé',
         'test.debug'               => 'Test (débogage)',
+        'user.birth_date_update'   => 'Date de naissance corrigée',
+        'savings_goal.save'        => 'Objectif d\'épargne enregistré',
         'event_schedule.create'    => 'Événement planifié',
         'transaction.create'       => 'Transaction créée',
         'transaction.delete'       => 'Transaction supprimée',

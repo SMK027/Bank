@@ -49,6 +49,14 @@
                 <button type="submit" class="btn btn-sm btn-outline"><i class="bi bi-incognito" aria-hidden="true"></i> Prendre la main</button>
             </form>
         @endunless
+        <form method="POST" action="/moderation/users/{{ (int) $user['id'] }}/birth-date" class="user-sheet__suspend"
+              onsubmit="return confirm('Modifier la date de naissance de {{ addslashes($user['username']) }} ? Cela peut changer son statut mineur/majeur.')">
+            @csrf
+            <label class="sr-only" for="birth-date-edit">Date de naissance</label>
+            <input type="date" id="birth-date-edit" name="birth_date" class="form-control form-control-sm" required
+                   value="{{ $user['birth_date'] ?? '' }}" max="{{ date('Y-m-d') }}" title="Date de naissance">
+            <button type="submit" class="btn btn-sm btn-outline"><i class="bi bi-calendar3" aria-hidden="true"></i> Corriger la naissance</button>
+        </form>
         <form method="POST" action="/moderation/users/{{ (int) $user['id'] }}/pin/reset" onsubmit="return confirm('Réinitialiser le PIN de {{ addslashes($user['username']) }} ?')">
             @csrf
             <button type="submit" class="btn btn-sm btn-outline"><i class="bi bi-key" aria-hidden="true"></i> Réinitialiser le PIN</button>
