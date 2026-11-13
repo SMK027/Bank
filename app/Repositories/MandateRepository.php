@@ -263,6 +263,13 @@ class MandateRepository extends Repository
     /**
      * Vérifie si un numéro de mandat existe déjà.
      */
+    /** Mandat non révoqué portant ce numéro, ou null. */
+    public function findUsableByNumber(string $number): ?array
+    {
+        $mandate = $this->findOneBy(['number' => $number]);
+        return ($mandate && ($mandate['status'] ?? '') !== self::STATUS_REVOKED) ? $mandate : null;
+    }
+
     public function numberExists(string $number): bool
     {
         return $this->findOneBy(['number' => $number]) !== null;

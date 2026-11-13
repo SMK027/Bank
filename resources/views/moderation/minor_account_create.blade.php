@@ -74,7 +74,7 @@
                 <label for="name" class="form-label">
                     Nom du compte <span style="color:var(--danger)">*</span>
                 </label>
-                <input type="text" id="name" name="name" class="form-control"
+                <input type="text" id="name" name="name" class="form-control" maxlength="100"
                        placeholder="Ex : Compte mineur de Léa" maxlength="255" required autofocus>
             </div>
 

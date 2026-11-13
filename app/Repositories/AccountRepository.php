@@ -154,6 +154,30 @@ class AccountRepository extends Repository
      */
     public const PRO_ALLOWED_TYPES = ['pro', 'savings', 'vault', 'event'];
 
+    /** Devises proposées à l'ouverture d'un compte. */
+    public const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'JPY', 'XOF', 'MAD'];
+
+    /** Longueur maximale du nom d'un compte. */
+    public const NAME_MAX_LENGTH = 100;
+
+    /**
+     * Valide le nom et la devise saisis pour un compte.
+     * Retourne un message d'erreur, ou null si la saisie est valide.
+     */
+    public static function validateNameAndCurrency(string $name, string $currency): ?string
+    {
+        if (trim($name) === '' || $currency === '') {
+            return 'Le nom et la devise sont requis.';
+        }
+        if (mb_strlen($name) > self::NAME_MAX_LENGTH) {
+            return sprintf('Le nom du compte ne doit pas dépasser %d caractères.', self::NAME_MAX_LENGTH);
+        }
+        if (!in_array($currency, self::CURRENCIES, true)) {
+            return 'Devise non prise en charge.';
+        }
+        return null;
+    }
+
     /**
      * Retourne les types de comptes créables via le formulaire standard.
      * - Mineur : épargne uniquement.

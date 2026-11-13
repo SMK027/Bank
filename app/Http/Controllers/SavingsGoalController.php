@@ -15,12 +15,21 @@ class SavingsGoalController extends Controller
     {
         $account = $this->ownedSavingsAccount((int) $id);
         $name    = trim((string) request()->post('name', ''));
-        $target  = (float) str_replace(',', '.', (string) request()->post('target_amount', '0'));
+        $target  = parse_amount(request()->post('target_amount', '0')) ?? 0.0;
         $rawDate = trim((string) request()->post('target_date', ''));
         $date    = $rawDate !== '' ? \DateTime::createFromFormat('!Y-m-d', $rawDate) : null;
 
         if ($name === '' || mb_strlen($name) > 80 || $target <= 0 || $target > 1e12) {
             $this->setFlash('danger', 'Indiquez un nom (80 caractères max.) et un montant cible positif.');
+            $this->redirect('/accounts/' . (int) $account['id']);
+        }
+        $cap = (float) ($account['cap'] ?? 0);
+        if ($cap > 0 && $target > $cap) {
+            $this->setFlash('danger', sprintf(
+                'L\'objectif ne peut pas dépasser le plafond du compte (%s %s).',
+                number_format($cap, 2, ',', ' '),
+                $account['currency'] ?? ''
+            ));
             $this->redirect('/accounts/' . (int) $account['id']);
         }
         if ($rawDate !== '' && (!$date || $date < new \DateTime('today'))) {

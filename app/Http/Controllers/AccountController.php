@@ -95,8 +95,8 @@ class AccountController extends Controller
 
         $data = $this->getPostData(['name', 'currency', 'overdraft', 'account_type', 'cap']);
 
-        if (empty($data['name']) || empty($data['currency'])) {
-            $this->setFlash('danger', 'Le nom et la devise sont requis.');
+        if ($error = AccountRepository::validateNameAndCurrency((string) $data['name'], (string) $data['currency'])) {
+            $this->setFlash('danger', $error);
             $this->redirect('/accounts/create');
             return;
         }
@@ -134,8 +134,9 @@ class AccountController extends Controller
         }
 
         $type      = $data['account_type'];
-        $overdraft = AccountRepository::typeAllowsOverdraft($type) ? abs((float) ($data['overdraft'] ?: 0)) : 0.0;
-        $cap       = AccountRepository::typeHasCap($type) && $data['cap'] !== '' ? abs((float) $data['cap']) : null;
+        // Le découvert autorisé est accordé par la modération uniquement.
+        $overdraft = 0.0;
+        $cap       = AccountRepository::typeHasCap($type) && $data['cap'] !== '' ? abs(parse_amount($data['cap']) ?? 0.0) : null;
 
         $eventScheduleId = null;
         if ($type === 'event') {
@@ -940,8 +941,16 @@ class AccountController extends Controller
 
         $data = $this->getPostData(['name', 'currency', 'overdraft', 'account_type', 'cap', 'balance_alert_threshold', 'interest_rate', 'deferred_debit_day']);
 
-        if (empty($data['name']) || empty($data['currency'])) {
-            $this->setFlash('danger', 'Le nom et la devise sont requis.');
+        if ($error = AccountRepository::validateNameAndCurrency((string) $data['name'], (string) $data['currency'])) {
+            $this->setFlash('danger', $error);
+            $this->redirect('/accounts/' . $id . '/edit');
+            return;
+        }
+
+        // Changer la devise d'un compte qui a déjà des opérations fausserait son solde.
+        if ($data['currency'] !== $account['currency']
+            && \Illuminate\Support\Facades\DB::table('transactions')->where('account_id', $accountId)->exists()) {
+            $this->setFlash('danger', 'La devise ne peut plus être modifiée : ce compte a déjà des opérations.');
             $this->redirect('/accounts/' . $id . '/edit');
             return;
         }
@@ -964,8 +973,13 @@ class AccountController extends Controller
                 'balance_alert_threshold' => $alertThreshold,
             ]);
         } else {
-            $overdraft    = AccountRepository::typeAllowsOverdraft($type) ? abs((float) ($data['overdraft'] ?: 0)) : 0.0;
-            $cap          = AccountRepository::typeHasCap($type) && $data['cap'] !== '' ? abs((float) $data['cap']) : null;
+            // Découvert : fixé par la modération uniquement ; l'utilisateur conserve la valeur actuelle.
+            if ($this->isModerator()) {
+                $overdraft = AccountRepository::typeAllowsOverdraft($type) ? abs(parse_amount($data['overdraft'] ?: 0) ?? 0.0) : 0.0;
+            } else {
+                $overdraft = AccountRepository::typeAllowsOverdraft($type) ? (float) ($account['overdraft'] ?? 0) : 0.0;
+            }
+            $cap          = AccountRepository::typeHasCap($type) && $data['cap'] !== '' ? abs(parse_amount($data['cap']) ?? 0.0) : null;
             $isInternal   = !empty($account['internal']);
             $interestRate = null;
             if (AccountRepository::typeHasInterest($type) && ($data['interest_rate'] ?? '') !== '') {

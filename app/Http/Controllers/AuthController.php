@@ -261,6 +261,18 @@ class AuthController extends Controller
             return;
         }
 
+        if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL) || mb_strlen($data['email']) > 255) {
+            $this->setFlash('danger', 'Adresse email invalide.');
+            $this->redirect('/register');
+            return;
+        }
+
+        if (mb_strlen($data['username']) > 80) {
+            $this->setFlash('danger', 'Le nom d\'utilisateur ne doit pas dépasser 80 caractères.');
+            $this->redirect('/register');
+            return;
+        }
+
         if (strlen($data['password']) < 8) {
             $this->setFlash('danger', 'Le mot de passe doit contenir au moins 8 caractères.');
             $this->redirect('/register');

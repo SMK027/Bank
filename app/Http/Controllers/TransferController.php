@@ -262,6 +262,11 @@ class TransferController extends Controller
         }
 
         $motif = trim($data['motif'] ?: '');
+        if (mb_strlen($motif) > 255) {
+            $this->setFlash('danger', 'Le motif ne doit pas dépasser 255 caractères.');
+            $this->redirect('/transfers/create' . ($modMode ? '?tab=moderation' : ''));
+            return;
+        }
 
         // ── Virement récurrent ────────────────────────────────────────────────
         if ($isRecurring) {

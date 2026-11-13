@@ -147,17 +147,17 @@ class TransactionController extends Controller
                     return;
                 }
 
-                $force = trim(request()->post('force_overdraft') ?? '') === '1';
-                if (!$force) {
-                    $newBalance = number_format($balance - $amount, 2, ',', ' ');
-                    $this->setFlash('danger', sprintf(
-                        'Découvert dépassé. Solde prévu : %s %s. Cochez la case « Forcer l\'opération » pour confirmer.',
-                        $newBalance,
-                        $account['currency'] ?? ''
-                    ));
-                    $this->redirect('/accounts/' . $accountId);
-                    return;
-                }
+                // Le dépassement du découvert est réservé à la modération
+                // (ce bloc ne s'exécute que pour les utilisateurs).
+                $this->setFlash('danger', sprintf(
+                    'Découvert dépassé : solde prévu %s %s pour un découvert autorisé de %s %s. Opération refusée.',
+                    number_format($balance - $amount, 2, ',', ' '),
+                    $account['currency'] ?? '',
+                    number_format($overdraft, 2, ',', ' '),
+                    $account['currency'] ?? ''
+                ));
+                $this->redirect('/accounts/' . $accountId);
+                return;
             }
         }
 

@@ -45,7 +45,7 @@
                 @csrf
                 <div class="form-group">
                     <label for="name" class="form-label">Nom du compte</label>
-                    <input type="text" id="name" name="name" class="form-control"
+                    <input type="text" id="name" name="name" class="form-control" maxlength="100"
                            placeholder="Ex : Compte courant, Épargne vacances..." required autofocus>
                 </div>
                 <div class="form-group">
@@ -78,8 +78,8 @@
                     <div class="form-group" id="overdraft-group">
                         <label for="overdraft" class="form-label">Découvert autorisé</label>
                         <input type="number" id="overdraft" name="overdraft" class="form-control"
-                               inputmode="decimal" placeholder="0.00" min="0" step="0.01" value="0">
-                        <span class="form-hint">Montant maximal de découvert autorisé</span>
+                               inputmode="decimal" placeholder="0.00" min="0" step="0.01" value="0" readonly>
+                        <span class="form-hint">Aucun découvert à l'ouverture. Il est accordé par la modération, sur demande.</span>
                     </div>
                 </div>
                 <div id="overdraft-blocked-notice" class="alert alert-warning" style="display:none;">

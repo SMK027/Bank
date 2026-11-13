@@ -288,11 +288,14 @@
                 <!-- Avertissement découvert (affiché par JS) -->
                 <div id="overdraft-warning" style="display:none; margin-bottom:0.75rem;">
                     @php $typeAllows = \App\Repositories\AccountRepository::typeAllowsOverdraft($account['type'] ?? 'standard'); @endphp
-                    <div class="alert {!! ($typeAllows || $isModerator) ? 'alert-warning' : 'alert-danger' !!}" style="margin-bottom:0.5rem;display:flex;align-items:baseline;gap:0.5rem;">
+                    <div class="alert {!! $isModerator ? 'alert-warning' : 'alert-danger' !!}" style="margin-bottom:0.5rem;display:flex;align-items:baseline;gap:0.5rem;">
                         <i class="bi bi-exclamation-triangle-fill" style="flex-shrink:0;"></i>
                         <span>
-                        @if ($typeAllows)
+                        @if ($typeAllows && $isModerator)
                             <strong>Attention</strong> : cette opération dépasse le découvert autorisé.
+                            Solde prévu&nbsp;: <strong id="overdraft-preview"></strong>.
+                        @elseif ($typeAllows)
+                            <strong>Opération impossible</strong> : elle dépasserait votre découvert autorisé.
                             Solde prévu&nbsp;: <strong id="overdraft-preview"></strong>.
                         @elseif ($isModerator)
                             <strong>Exception modérateur</strong> : le type «&nbsp;{{ \App\Repositories\AccountRepository::TYPES[$account['type'] ?? 'standard']['label'] ?? '' }}&nbsp;» n'autorise pas normalement le solde négatif.
@@ -303,7 +306,7 @@
                         @endif
                         </span>
                     </div>
-                    @if ($typeAllows || $isModerator)
+                    @if ($isModerator)
                     <div class="form-group" style="margin-bottom:0;">
                         <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;font-weight:600;color:var(--danger);">
                             <input type="checkbox" id="force-checkbox" name="force_overdraft" value="1">
@@ -335,7 +338,7 @@
                 var noOverdraft  = form.dataset.noOverdraft === '1';
                 var isFrozen     = form.dataset.isFrozen === '1';
                 var isModerator  = form.dataset.isModerator === '1';
-                var canForce     = !noOverdraft || isModerator;
+                var canForce     = isModerator;
                 var currency     = '{{ $account['currency'] }}';
 
                 // Si le compte est gelé, forcer le type sur "income" et désactiver la sélection

@@ -174,7 +174,7 @@ $personalSenderSharedAccounts = array_values(array_filter($sharedAccounts, fn(ar
                         </div>
                         <div class="form-group">
                             <label for="motif-p" class="form-label">Motif <span class="text-muted">(optionnel)</span></label>
-                            <input type="text" id="motif-p" name="motif" class="form-control"
+                            <input type="text" id="motif-p" name="motif" class="form-control" maxlength="255"
                                    placeholder="Ex : Remboursement loyer">
                         </div>
                     </div>
@@ -331,7 +331,7 @@ $personalSenderSharedAccounts = array_values(array_filter($sharedAccounts, fn(ar
                         </div>
                         <div class="form-group">
                             <label for="motif-m" class="form-label">Motif <span class="text-muted">(optionnel)</span></label>
-                            <input type="text" id="motif-m" name="motif" class="form-control"
+                            <input type="text" id="motif-m" name="motif" class="form-control" maxlength="255"
                                    placeholder="Ex : Remboursement loyer">
                         </div>
                     </div>

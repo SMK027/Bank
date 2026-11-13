@@ -20,7 +20,7 @@
                 @csrf
                 <div class="form-group">
                     <label for="name" class="form-label">Nom du compte</label>
-                    <input type="text" id="name" name="name" class="form-control"
+                    <input type="text" id="name" name="name" class="form-control" maxlength="100"
                            value="{{ $account['name'] }}" required autofocus>
                 </div>
                 <div class="form-group">
@@ -64,7 +64,11 @@
                         <label for="overdraft" class="form-label">Découvert autorisé</label>
                         <input type="number" id="overdraft" name="overdraft" class="form-control"
                                inputmode="decimal"
-                               value="{{ (string) ($account['overdraft'] ?? 0) }}" min="0" step="0.01">
+                               value="{{ (string) ($account['overdraft'] ?? 0) }}" min="0" step="0.01"
+                               @unless (is_moderator()) readonly @endunless>
+                        @unless (is_moderator())
+                            <span class="form-hint">Fixé par la modération. Faites une demande depuis le support pour le modifier.</span>
+                        @endunless
                     </div>
                     @endif
                 </div>

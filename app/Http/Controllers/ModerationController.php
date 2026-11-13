@@ -167,15 +167,18 @@ class ModerationController extends Controller
         if ($frozenUntilRaw !== '') {
             try {
                 $dt = new \DateTime($frozenUntilRaw);
-                if ($dt <= new \DateTime()) {
-                    $this->setFlash('danger', 'La date de fin de gel doit être dans le futur.');
-                    $this->redirect(request()->headers->get('referer') ?? '/moderation');
-                    return;
-                }
-                $frozenUntil = $dt->format('Y-m-d H:i:s');
             } catch (\Exception) {
-                // date invalide : on ignore et on gèle sans durée
+                $dt = null;
             }
+            // La redirection lève une exception : elle doit rester hors du try.
+            if ($dt === null || $dt <= new \DateTime()) {
+                $this->setFlash('danger', $dt === null
+                    ? 'La date de fin de gel est invalide.'
+                    : 'La date de fin de gel doit être dans le futur.');
+                $this->redirect(request()->headers->get('referer') ?? '/moderation');
+                return;
+            }
+            $frozenUntil = $dt->format('Y-m-d H:i:s');
         }
 
         $this->accountModel->freezeAccount($accountId, $reason, $frozenUntil, $this->getCurrentUserId());
@@ -1320,6 +1323,11 @@ class ModerationController extends Controller
             $this->redirect('/moderation/direct-debits/create');
             return;
         }
+        if ($this->mandateModel->findUsableByNumber($mandateNumber) === null) {
+            $this->setFlash('danger', sprintf('Aucun mandat actif ne porte le numéro « %s ».', $mandateNumber));
+            $this->redirect('/moderation/direct-debits/create');
+            return;
+        }
 
         // Validation de la date d'exécution
         $dt = parse_datetime_input($data['scheduled_at'] ?? '');
@@ -1378,7 +1386,7 @@ class ModerationController extends Controller
             }
         }
 
-        $motif = trim($data['motif'] ?? '') ?: null;
+        $motif = mb_substr(trim($data['motif'] ?? ''), 0, 255) ?: null;
 
         $this->directDebitModel->createDirectDebit(
             $mandateNumber,
@@ -1392,8 +1400,9 @@ class ModerationController extends Controller
 
         AuditLogRepository::log($this->getCurrentUserId(), AuditLogRepository::ACTION_DIRECT_DEBIT_CREATE, ['mandate' => $mandateNumber, 'amount' => $amount], targetAccountId: $toAccountId);
         $this->setFlash('success', sprintf(
-            'Prélèvement de %s € planifié pour le %s sur « %s » (mandat %s).',
+            'Prélèvement de %s %s planifié pour le %s sur « %s » (mandat %s).',
             number_format($amount, 2, ',', ' '),
+            $toAccount['currency'] ?? 'EUR',
             date('d/m/Y à H\hi', $dt->getTimestamp()),
             $toAccount['name'],
             $mandateNumber
@@ -1768,13 +1777,13 @@ class ModerationController extends Controller
         }
 
         $name = trim($data['name'] ?? '');
-        if ($name === '') {
-            $this->setFlash('danger', 'Le nom du compte est obligatoire.');
+        if ($name === '' || mb_strlen($name) > AccountRepository::NAME_MAX_LENGTH) {
+            $this->setFlash('danger', 'Le nom du compte est obligatoire (100 caractères max.).');
             $this->redirect('/moderation/minor-accounts/create');
             return;
         }
 
-        $allowedCurrencies = ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'JPY', 'XOF', 'MAD'];
+        $allowedCurrencies = AccountRepository::CURRENCIES;
         $currency = in_array($data['currency'] ?? '', $allowedCurrencies, true) ? $data['currency'] : 'EUR';
 
         $moderatorId = $this->getCurrentUserId();
@@ -2671,13 +2680,13 @@ class ModerationController extends Controller
         }
 
         $name = trim($data['name'] ?? '');
-        if ($name === '') {
-            $this->setFlash('danger', 'Le nom du compte est obligatoire.');
+        if ($name === '' || mb_strlen($name) > AccountRepository::NAME_MAX_LENGTH) {
+            $this->setFlash('danger', 'Le nom du compte est obligatoire (100 caractères max.).');
             $this->redirect('/moderation/accounts/create');
             return;
         }
 
-        $allowedCurrencies = ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'JPY', 'XOF', 'MAD'];
+        $allowedCurrencies = AccountRepository::CURRENCIES;
         $currency = in_array($data['currency'] ?? '', $allowedCurrencies, true) ? $data['currency'] : 'EUR';
 
         $type = $data['account_type'] ?? 'standard';
@@ -2773,13 +2782,13 @@ class ModerationController extends Controller
         $data = $this->getPostData(['name', 'currency', 'account_type', 'overdraft', 'cap', 'interest_rate']);
 
         $name = trim($data['name'] ?? '');
-        if ($name === '') {
-            $this->setFlash('danger', 'Le nom du compte est obligatoire.');
+        if ($name === '' || mb_strlen($name) > AccountRepository::NAME_MAX_LENGTH) {
+            $this->setFlash('danger', 'Le nom du compte est obligatoire (100 caractères max.).');
             $this->redirect('/moderation/internal-accounts/create');
             return;
         }
 
-        $allowedCurrencies = ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'JPY', 'XOF', 'MAD'];
+        $allowedCurrencies = AccountRepository::CURRENCIES;
         $currency = in_array($data['currency'] ?? '', $allowedCurrencies, true) ? $data['currency'] : 'EUR';
 
         $type = $data['account_type'] ?? 'standard';
