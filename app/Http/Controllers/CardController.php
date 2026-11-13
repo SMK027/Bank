@@ -148,7 +148,7 @@ class CardController extends Controller
         $limitRaw     = trim((string) ($data['monthly_limit'] ?? ''));
 
         $expiresAt    = $expiresRaw !== '' ? PaymentCardRepository::parseExpiry($expiresRaw) : null;
-        $monthlyLimit = $limitRaw !== '' ? (float) str_replace(',', '.', $limitRaw) : null;
+        $monthlyLimit = $limitRaw !== '' ? (parse_amount($limitRaw) ?? 0.0) : null;
 
         if ($expiresRaw !== '' && $expiresAt === null) {
             $this->setFlash('danger', 'Format de date d\'expiration invalide (attendu MM/AA).');
@@ -334,7 +334,7 @@ class CardController extends Controller
         if ($clearLimit) {
             $changes['monthly_limit'] = null;
         } elseif ($limitRaw !== '') {
-            $limit = (float) str_replace([' ', "\xc2\xa0", ','], ['', '', '.'], $limitRaw);
+            $limit = parse_amount($limitRaw) ?? 0.0;
             if ($limit <= 0) {
                 $this->setFlash('danger', 'Le plafond mensuel doit être strictement positif.');
                 $this->redirect('/cards');

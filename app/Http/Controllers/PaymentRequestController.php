@@ -65,7 +65,7 @@ class PaymentRequestController extends Controller
         $recipientId     = (int) (request()->post('recipient_id') ?? 0);
         $fromAccountId   = (int) (request()->post('from_account_id') ?? 0);
         $rawAmount       = str_replace([' ', ','], ['', '.'], request()->post('amount') ?? '0');
-        $amount          = (float) $rawAmount;
+        $amount          = parse_amount($rawAmount) ?? 0.0;
         $motif           = trim(request()->post('motif') ?? '');
         $expiryDays      = max(1, min(30, (int) (request()->post('expiry_days') ?? PaymentRequestRepository::DEFAULT_EXPIRY_DAYS)));
 

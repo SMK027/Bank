@@ -183,6 +183,29 @@ function fmt_amount_smart(float $amount, int $decimals = 2): string
 }
 
 /**
+ * Convertit une saisie de montant en nombre arrondi au centime.
+ *
+ * Accepte la virgule ou le point décimal et les séparateurs de milliers
+ * (espace, espace insécable) : « 1 234,56 », « 1234.56 », « -12,5 ».
+ * Retourne null si la saisie est vide ou n'est pas un nombre.
+ */
+function parse_amount(mixed $raw): ?float
+{
+    if ($raw === null) {
+        return null;
+    }
+    if (is_int($raw) || is_float($raw)) {
+        return round((float) $raw, 2);
+    }
+    $s = str_replace([' ', "\xc2\xa0", "\xe2\x80\xaf"], '', trim((string) $raw));
+    $s = str_replace(',', '.', $s);
+    if ($s === '' || !preg_match('/^[+-]?(\d+(\.\d*)?|\.\d+)$/', $s)) {
+        return null;
+    }
+    return round((float) $s, 2);
+}
+
+/**
  * Formate une date pour l'affichage.
  */
 function format_date(?string $date, string $format = 'd/m/Y H:i'): string

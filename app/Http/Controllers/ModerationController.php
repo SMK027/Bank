@@ -264,7 +264,7 @@ class ModerationController extends Controller
         }
 
         $data   = $this->getPostData(['amount', 'comment', 'taeg_rate', 'taeg_capital', 'taeg_days']);
-        $amount = abs((float) ($data['amount'] ?? 0));
+        $amount = parse_amount($data['amount'] ?? null) ?? 0.0;
 
         if ($amount <= 0) {
             $this->setFlash('danger', 'Le montant des agios doit être supérieur à zéro.');
@@ -341,7 +341,7 @@ class ModerationController extends Controller
         }
 
         $data     = $this->getPostData(['amount', 'category', 'comment']);
-        $rawAmount = (float) ($data['amount'] ?? 0);
+        $rawAmount = parse_amount($data['amount'] ?? null) ?? 0.0;
         $category  = trim($data['category'] ?? '');
         $comment   = trim($data['comment'] ?? '');
 
@@ -1331,7 +1331,7 @@ class ModerationController extends Controller
         $scheduledAt = $dt->format('Y-m-d H:i:s');
 
         // Validation du montant
-        $amount = (float) ($data['amount'] ?? 0);
+        $amount = parse_amount($data['amount'] ?? null) ?? 0.0;
         if ($amount <= 0) {
             $this->setFlash('danger', 'Le montant doit être strictement positif.');
             $this->redirect('/moderation/direct-debits/create');
@@ -2148,7 +2148,7 @@ class ModerationController extends Controller
 
         $description = trim($data['description'] ?? '');
 
-        $amount = (float) ($data['amount'] ?? 0);
+        $amount = parse_amount($data['amount'] ?? null) ?? 0.0;
         if ($amount <= 0) {
             $this->setFlash('danger', 'Le montant doit être strictement positif.');
             $this->redirect('/moderation/mandates/create');
@@ -2246,7 +2246,7 @@ class ModerationController extends Controller
 
         $description = trim($data['description'] ?? '');
 
-        $amount = (float) ($data['amount'] ?? 0);
+        $amount = parse_amount($data['amount'] ?? null) ?? 0.0;
         if ($amount <= 0) {
             $this->setFlash('danger', 'Le montant doit être strictement positif.');
             $this->redirect('/moderation/mandates');

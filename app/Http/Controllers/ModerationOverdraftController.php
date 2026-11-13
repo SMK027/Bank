@@ -62,7 +62,7 @@ class ModerationOverdraftController extends Controller
         $data = $this->getPostData(['account_id', 'extra_limit', 'start_date', 'end_date', 'reason']);
 
         $accountId  = (int) ($data['account_id'] ?? 0);
-        $extraLimit = abs((float) ($data['extra_limit'] ?? 0));
+        $extraLimit = parse_amount($data['extra_limit'] ?? null) ?? 0.0;
         $startDate  = trim($data['start_date'] ?? '');
         $endDate    = !empty(trim($data['end_date'] ?? '')) ? trim($data['end_date']) : null;
         $reason     = trim($data['reason'] ?? '');

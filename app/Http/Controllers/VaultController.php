@@ -142,7 +142,7 @@ class VaultController extends Controller
         }
 
         // ── Validation du montant ─────────────────────────────────────────────
-        $amount = abs((float) ($data['amount'] ?? 0));
+        $amount = parse_amount($data['amount'] ?? null) ?? 0.0;
         if ($amount <= 0) {
             $this->setFlash('danger', 'Le montant doit être strictement positif.');
             $this->redirect('/accounts/' . $accountId . '/vault');

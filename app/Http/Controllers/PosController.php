@@ -208,7 +208,7 @@ class PosController extends Controller
         $merchant    = trim((string) (request()->post('merchant') ?? ''));
         $accountId   = (int)   (request()->post('account_id')     ?? 0);
 
-        $amount = (float) str_replace(',', '.', $amountInput);
+        $amount = parse_amount($amountInput) ?? 0.0;
 
         $form = [
             'card_number' => $cardNumber,
@@ -1308,8 +1308,7 @@ class PosController extends Controller
             }
         }
 
-        $rawAmount    = str_replace(',', '.', (string) (request()->post('refund_amount') ?? ''));
-        $refundAmount = round((float) $rawAmount, 2);
+        $refundAmount = parse_amount(request()->post('refund_amount')) ?? 0.0;
         $reason       = mb_substr(trim((string) (request()->post('reason') ?? '')), 0, 255);
 
         if ($refundAmount <= 0) {

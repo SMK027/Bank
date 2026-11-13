@@ -106,7 +106,7 @@ class ModerationLoanController extends Controller
             return;
         }
 
-        $amount        = (float) str_replace(',', '.', $data['amount']);
+        $amount        = parse_amount($data['amount']) ?? 0.0;
         $rate          = (float) str_replace(',', '.', $data['annual_rate']);
         $notes         = trim($data['notes']);
         $disburseFunds = !empty($data['disburse_funds']);
@@ -280,7 +280,7 @@ class ModerationLoanController extends Controller
 
         $data    = $this->getPostData(['due_date', 'amount']);
         $dueDate = trim($data['due_date']);
-        $amount  = (float) str_replace(',', '.', $data['amount']);
+        $amount  = parse_amount($data['amount']) ?? 0.0;
 
         if (!$dueDate || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueDate)) {
             $this->setFlash('danger', 'Date d\'échéance invalide.');

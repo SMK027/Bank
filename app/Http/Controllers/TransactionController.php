@@ -84,7 +84,7 @@ class TransactionController extends Controller
             return;
         }
 
-        $amount = abs((float) $data['amount']);
+        $amount = parse_amount($data['amount']) ?? 0.0;
         if ($amount <= 0) {
             $this->setFlash('danger', 'Le montant doit être positif.');
             $this->redirect('/accounts/' . $accountId);
@@ -594,7 +594,7 @@ class TransactionController extends Controller
             return;
         }
 
-        $amount = abs((float) $data['amount']);
+        $amount = parse_amount($data['amount']) ?? 0.0;
         if ($amount <= 0) {
             $this->setFlash('danger', 'Le montant doit être positif.');
             $this->redirect('/accounts/' . $accountId);

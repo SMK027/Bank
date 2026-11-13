@@ -78,8 +78,7 @@ class BudgetController extends Controller
         $userId = $this->getCurrentUserId();
 
         $category = trim(request()->post('category') ?? '');
-        $rawLimit = str_replace([' ', ','], ['', '.'], request()->post('monthly_limit') ?? '0');
-        $limit    = (float) $rawLimit;
+        $limit    = parse_amount(request()->post('monthly_limit') ?? '0');
         $month    = request()->post('month') ?? date('Y-m');
 
         if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
@@ -92,8 +91,14 @@ class BudgetController extends Controller
             return;
         }
 
+        if ($limit === null || $limit < 0) {
+            $this->setFlash('danger', 'Le plafond doit être un montant positif (0 pour supprimer le budget).');
+            $this->redirect('/budget?month=' . urlencode($month));
+            return;
+        }
+
         $budgetModel = new BudgetRepository();
-        if ($limit <= 0) {
+        if ($limit == 0) {
             $budgetModel->deleteForCategory($userId, $category);
             $this->setFlash('success', 'Budget supprimé pour « ' . $category . ' ».');
         } else {

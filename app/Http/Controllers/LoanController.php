@@ -62,7 +62,7 @@ class LoanController extends Controller
         }
 
         $type   = $types[$data['loan_type']];
-        $amount = (float) str_replace(',', '.', $data['amount']);
+        $amount = parse_amount($data['amount']) ?? 0.0;
         $months = (int) $data['months'];
 
         if ($amount < $type['min_amount'] || $amount > $type['max_amount']) {
