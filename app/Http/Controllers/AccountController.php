@@ -616,25 +616,28 @@ class AccountController extends Controller
 
         // Pagination des transactions exécutées (serveur)
         $txPerPage    = max(5, min(100, (int) (request()->query('per_page') ?? 25)));
-        $txTotalCount = $this->transactionModel->countExecutedByAccount($accountId);
+        $txFilters    = $this->historyFilters();
+        $txTotalCount = $this->transactionModel->countExecutedByAccount($accountId, $txFilters);
         $txTotalPages = max(1, (int) ceil($txTotalCount / $txPerPage));
         $txPage       = max(1, min($txTotalPages, (int) (request()->query('page') ?? 1)));
         $txOffset     = ($txPage - 1) * $txPerPage;
 
-        $executedTransactions = $this->transactionModel->getExecutedByAccountPaginated($accountId, $txPerPage, $txOffset);
+        $executedTransactions = $this->transactionModel->getExecutedByAccountPaginated($accountId, $txPerPage, $txOffset, $txFilters);
+        $authorNames = []; // un seul calcul par auteur (évite une requête par ligne)
         foreach ($executedTransactions as &$t) {
             $authorId = isset($t['user_id']) ? (int) $t['user_id'] : 0;
-            if ($authorId === 0) {
-                $t['author_name'] = 'Modération';
-            } else {
-                $author = $this->userModel->find($authorId);
-                if ($author && ($author['global_role'] ?? 'user') === 'moderator'
-                    && !$this->accountModel->hasAccess($accountId, $authorId)) {
-                    $t['author_name'] = 'Modération';
+            if (!array_key_exists($authorId, $authorNames)) {
+                if ($authorId === 0) {
+                    $authorNames[$authorId] = 'Modération';
                 } else {
-                    $t['author_name'] = $author ? $author['username'] : 'Inconnu';
+                    $author = $this->userModel->find($authorId);
+                    $authorNames[$authorId] = ($author && ($author['global_role'] ?? 'user') === 'moderator'
+                        && !$this->accountModel->hasAccess($accountId, $authorId))
+                        ? 'Modération'
+                        : ($author ? $author['username'] : 'Inconnu');
                 }
             }
+            $t['author_name'] = $authorNames[$authorId];
             $t['is_pending'] = false;
         }
         unset($t);
@@ -819,6 +822,7 @@ class AccountController extends Controller
             'txTotalPages'         => $txTotalPages,
             'txTotalCount'         => $txTotalCount,
             'txPerPage'            => $txPerPage,
+            'txFilters'            => $txFilters,
             'upcomingDebits'       => $upcomingDebits,
             'upcomingLoanInstallments' => $upcomingLoanInstallments,
             'balance'             => $balance,
@@ -1591,5 +1595,70 @@ class AccountController extends Controller
 </body>
 </html>';
     }
-}
 
+    /**
+     * Export CSV des opérations exécutées (mêmes filtres que l'historique).
+     */
+    public function exportCsv(string $id)
+    {
+        $accountId = (int) $id;
+        $userId    = $this->getCurrentUserId();
+        $account   = $this->accountModel->find($accountId);
+
+        if (!$account) {
+            $this->setFlash('danger', 'Compte introuvable.');
+            $this->redirect('/dashboard');
+        }
+        if (!($this->accountModel->isOwner($accountId, $userId)
+            || $this->accountModel->hasAccess($accountId, $userId)
+            || $this->isModerator())) {
+            $this->setFlash('danger', 'Accès refusé.');
+            $this->redirect('/dashboard');
+        }
+
+        $rows     = $this->transactionModel->getExecutedByAccountFiltered($accountId, $this->historyFilters());
+        $currency = (string) $account['currency'];
+        $filename = 'operations_' . (preg_replace('/[^a-z0-9]+/', '_', strtolower((string) $account['name'])) ?: 'compte')
+                  . '_' . date('Ymd') . '.csv';
+
+        AuditLogRepository::log($userId, 'account.export_csv', ['account_id' => $accountId, 'rows' => count($rows)]);
+
+        // Empêche l'interprétation d'une cellule texte comme formule par un tableur.
+        $text = fn (?string $v): string => preg_match('/^[=+\-@\t\r]/', (string) $v) ? "'" . $v : (string) $v;
+
+        return response()->streamDownload(function () use ($rows, $currency, $text) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF"); // BOM : accents corrects dans Excel
+            fputcsv($out, ['Date', "Date d'exécution", 'Type', 'Catégorie', 'Libellé', 'Montant', 'Devise'], ';', '"', '');
+            foreach ($rows as $t) {
+                $signed = ($t['type'] === 'income' ? 1 : -1) * (float) $t['amount'];
+                fputcsv($out, [
+                    date('d/m/Y H:i', strtotime($t['created_at'])),
+                    !empty($t['scheduled_at']) ? date('d/m/Y H:i', strtotime($t['scheduled_at'])) : '',
+                    $t['type'] === 'income' ? 'Entrée' : 'Dépense',
+                    $text($t['category']),
+                    $text($t['comment'] ?? ''),
+                    number_format($signed, 2, ',', ''),
+                    $currency,
+                ], ';', '"', '');
+            }
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Filtres de l'historique des opérations, lus dans la query string.
+     */
+    private function historyFilters(): array
+    {
+        $f = [];
+        foreach (['q', 'type', 'category', 'from', 'to', 'min', 'max'] as $key) {
+            $value = trim((string) (request()->query($key) ?? ''));
+            if ($value !== '') {
+                $f[$key] = mb_substr($value, 0, 100);
+            }
+        }
+
+        return $f;
+    }
+}

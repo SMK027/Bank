@@ -223,33 +223,95 @@ class TransactionRepository extends Repository
     /**
      * Compte les transactions exécutées (non programmées futures) d'un compte.
      */
-    public function countExecutedByAccount(int $accountId): int
+    /**
+     * Filtres de l'historique des opérations exécutées.
+     *
+     * Clés reconnues : q (texte dans le commentaire ou la catégorie), type
+     * (income|expense), category, from / to (dates Y-m-d), min / max (montant).
+     *
+     * @return array{0: string, 1: list<mixed>}  [clause SQL additionnelle, paramètres]
+     */
+    public static function executedFilterClause(array $filters): array
     {
+        $sql = '';
+        $params = [];
+
+        $q = trim((string) ($filters['q'] ?? ''));
+        if ($q !== '') {
+            $like = '%' . addcslashes($q, '%_\\') . '%';
+            $sql .= ' AND (comment LIKE ? OR category LIKE ?)';
+            array_push($params, $like, $like);
+        }
+        if (in_array($filters['type'] ?? '', ['income', 'expense'], true)) {
+            $sql .= ' AND type = ?';
+            $params[] = $filters['type'];
+        }
+        if (($filters['category'] ?? '') !== '') {
+            $sql .= ' AND category = ?';
+            $params[] = (string) $filters['category'];
+        }
+        foreach (['from' => '>=', 'to' => '<'] as $key => $op) {
+            $date = \DateTime::createFromFormat('!Y-m-d', (string) ($filters[$key] ?? ''));
+            if ($date) {
+                if ($key === 'to') {
+                    $date->modify('+1 day');
+                }
+                $sql .= " AND COALESCE(scheduled_at, created_at) {$op} ?";
+                $params[] = $date->format('Y-m-d H:i:s');
+            }
+        }
+        foreach (['min' => '>=', 'max' => '<='] as $key => $op) {
+            if (is_numeric($filters[$key] ?? null)) {
+                $sql .= " AND amount {$op} ?";
+                $params[] = (float) $filters[$key];
+            }
+        }
+
+        return [$sql, $params];
+    }
+
+    public function countExecutedByAccount(int $accountId, array $filters = []): int
+    {
+        [$extra, $params] = self::executedFilterClause($filters);
         $stmt = $this->getPdo()->prepare(
             "SELECT COUNT(*) FROM `{$this->table}`
              WHERE account_id = ?
-               AND (scheduled_at IS NULL OR scheduled_at <= CURRENT_TIMESTAMP)"
+               AND (scheduled_at IS NULL OR scheduled_at <= CURRENT_TIMESTAMP){$extra}"
         );
-        $stmt->execute([$accountId]);
+        $stmt->execute(array_merge([$accountId], $params));
         return (int) $stmt->fetchColumn();
     }
 
     /**
      * Retourne une page de transactions exécutées triées par date décroissante.
      */
-    public function getExecutedByAccountPaginated(int $accountId, int $limit, int $offset): array
+    public function getExecutedByAccountPaginated(int $accountId, int $limit, int $offset, array $filters = []): array
     {
+        [$extra, $params] = self::executedFilterClause($filters);
         $stmt = $this->getPdo()->prepare(
             "SELECT * FROM `{$this->table}`
              WHERE account_id = ?
-               AND (scheduled_at IS NULL OR scheduled_at <= CURRENT_TIMESTAMP)
+               AND (scheduled_at IS NULL OR scheduled_at <= CURRENT_TIMESTAMP){$extra}
              ORDER BY created_at DESC
-             LIMIT ? OFFSET ?"
+             LIMIT {$limit} OFFSET {$offset}"
         );
-        $stmt->bindValue(1, $accountId, \PDO::PARAM_INT);
-        $stmt->bindValue(2, $limit,     \PDO::PARAM_INT);
-        $stmt->bindValue(3, $offset,    \PDO::PARAM_INT);
-        $stmt->execute();
+        $stmt->execute(array_merge([$accountId], $params));
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Toutes les opérations exécutées correspondant aux filtres (export).
+     */
+    public function getExecutedByAccountFiltered(int $accountId, array $filters = []): array
+    {
+        [$extra, $params] = self::executedFilterClause($filters);
+        $stmt = $this->getPdo()->prepare(
+            "SELECT * FROM `{$this->table}`
+             WHERE account_id = ?
+               AND (scheduled_at IS NULL OR scheduled_at <= CURRENT_TIMESTAMP){$extra}
+             ORDER BY created_at DESC"
+        );
+        $stmt->execute(array_merge([$accountId], $params));
         return $stmt->fetchAll(\PDO::FETCH_ASSOC);
     }
 

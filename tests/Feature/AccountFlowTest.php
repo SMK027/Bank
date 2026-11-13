@@ -43,4 +43,36 @@ class AccountFlowTest extends FeatureTestCase
         $this->actingAs(User::find($this->makeUser('intrus')))
             ->get("/accounts/{$accountId}")->assertRedirect();
     }
+
+    public function test_historique_filtre_et_export_csv(): void
+    {
+        $id = $this->makeUser();
+        $this->actingAs(User::find($id));
+        $this->post('/accounts/create', ['name' => 'Courant', 'currency' => 'EUR', 'overdraft' => '0', 'account_type' => 'standard', 'cap' => '']);
+        $a = (int) (new AccountRepository())->getByUser($id)[0]['id'];
+
+        $this->post("/accounts/{$a}/transactions", ['type' => 'income', 'amount' => '1000', 'category' => 'Salaire', 'comment' => 'Paie novembre']);
+        $this->post("/accounts/{$a}/transactions", ['type' => 'expense', 'amount' => '42.5', 'category' => 'Alimentation', 'comment' => '=SOMME(A1)']);
+
+        $this->get("/accounts/{$a}?type=expense")->assertOk()
+            ->assertSee('1 opération correspondant aux filtres')
+            ->assertDontSee('Paie novembre');
+        $this->get("/accounts/{$a}?q=paie")->assertOk()->assertSee('Paie novembre');
+
+        $csv = $this->get("/accounts/{$a}/export.csv")->assertOk()->streamedContent();
+        $this->assertStringContainsString('"Paie novembre";1000,00;EUR', $csv);
+        $this->assertStringContainsString("'=SOMME(A1)", $csv, 'formule neutralisée');
+        $this->assertStringContainsString('-42,50', $csv);
+    }
+
+    public function test_export_csv_refuse_sans_acces(): void
+    {
+        $owner = $this->makeUser('owner');
+        $this->actingAs(User::find($owner))
+            ->post('/accounts/create', ['name' => 'Privé', 'currency' => 'EUR', 'overdraft' => '0', 'account_type' => 'standard', 'cap' => '']);
+        $a = (int) (new AccountRepository())->getByUser($owner)[0]['id'];
+
+        $this->actingAs(User::find($this->makeUser('intrus')))
+            ->get("/accounts/{$a}/export.csv")->assertRedirect('/dashboard');
+    }
 }

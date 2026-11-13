@@ -254,3 +254,42 @@ function time_ago(?string $date): string
     }
     return "à l'instant";
 }
+
+/**
+ * Icône Bootstrap Icons associée à une catégorie d'opération.
+ */
+function category_icon(?string $category): string
+{
+    return [
+        'Alimentation' => 'bi-basket', 'Transport' => 'bi-car-front', 'Logement' => 'bi-house',
+        'Santé' => 'bi-heart-pulse', 'Loisirs' => 'bi-controller', 'Vêtements' => 'bi-bag',
+        'Éducation' => 'bi-mortarboard', 'Factures' => 'bi-receipt', 'Abonnements' => 'bi-arrow-repeat',
+        'Restaurants' => 'bi-cup-hot', 'Voyages' => 'bi-airplane', 'Animaux' => 'bi-heart',
+        'Cadeaux' => 'bi-gift', 'Impôts & taxes' => 'bi-bank', 'Épargne' => 'bi-piggy-bank',
+        'Salaire' => 'bi-briefcase', 'Freelance' => 'bi-laptop', 'Investissement' => 'bi-graph-up-arrow',
+        'Remboursement' => 'bi-arrow-counterclockwise', 'Allocations' => 'bi-building', 'Vente' => 'bi-tag',
+        'Intérêts' => 'bi-percent', 'Loyer perçu' => 'bi-key', 'Virement' => 'bi-arrow-left-right',
+        'Prélèvement' => 'bi-calendar2-check', 'Agios' => 'bi-exclamation-triangle', 'Crédit' => 'bi-cash-coin',
+        'Chèque' => 'bi-journal-check', 'Carte' => 'bi-credit-card',
+    ][$category ?? ''] ?? 'bi-tag';
+}
+
+/**
+ * Libellé de jour relatif pour regrouper un historique (« Aujourd'hui », « Hier », « 12 novembre 2026 »).
+ */
+function day_label(string $date): string
+{
+    $d = new DateTime(substr($date, 0, 10));
+    $today = new DateTime('today');
+    $diff = (int) $today->diff($d)->format('%r%a');
+    if ($diff === 0) {
+        return 'Aujourd\'hui';
+    }
+    if ($diff === -1) {
+        return 'Hier';
+    }
+    $months = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    $label = (int) $d->format('j') . ' ' . $months[(int) $d->format('n') - 1];
+
+    return $d->format('Y') === $today->format('Y') ? $label : $label . ' ' . $d->format('Y');
+}
