@@ -1,0 +1,542 @@
+/* Compte événementiel (tycoon) — page de détail d'un compte */
+    .event-economy-banner {
+        display:flex;
+        align-items:flex-start;
+        gap:1rem;
+        padding:1rem 1.1rem;
+        margin:0 0 1rem;
+        border:1px solid rgba(15,118,110,0.18);
+        border-radius:18px;
+        background:linear-gradient(135deg, rgba(15,118,110,0.14), rgba(255,255,255,0.88));
+        box-shadow:0 12px 28px rgba(15,118,110,0.08);
+    }
+
+    .event-economy-banner__icon {
+        width:3rem;
+        height:3rem;
+        border-radius:14px;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        background:#0f766e;
+        color:#fff;
+        font-size:1.25rem;
+        flex:0 0 auto;
+    }
+
+    .event-economy-banner__content h2 {
+        margin:0.15rem 0 0;
+        font-size:1.15rem;
+    }
+
+    .event-economy-banner__eyebrow {
+        text-transform:uppercase;
+        letter-spacing:0.08em;
+        font-size:0.72rem;
+        font-weight:700;
+        color:#0f766e;
+    }
+
+    .event-economy-banner__content p {
+        margin:0.35rem 0 0;
+        color:var(--text-muted);
+    }
+
+    .event-kpi-grid {
+        display:grid;
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+        gap:0.85rem;
+        margin-bottom:1rem;
+    }
+
+    .event-kpi-card {
+        position:relative;
+        overflow:hidden;
+        padding:0.9rem;
+        border-radius:18px;
+        border:1px solid rgba(15,118,110,0.12);
+        background:linear-gradient(180deg, rgba(255,255,255,0.98), rgba(243,250,249,0.96));
+        box-shadow:0 10px 24px rgba(15,23,42,0.05);
+        min-width:0;
+    }
+
+    .event-kpi-card--accent {
+        border-color:rgba(15,118,110,0.24);
+        background:linear-gradient(135deg, rgba(15,118,110,0.12), rgba(255,255,255,0.98));
+    }
+
+    .event-kpi-card__label {
+        display:block;
+        font-size:0.72rem;
+        font-weight:800;
+        letter-spacing:0.08em;
+        text-transform:uppercase;
+        color:#0f766e;
+        margin-bottom:0.45rem;
+    }
+
+    .event-kpi-card__value {
+        display:block;
+        font-size:1.45rem;
+        line-height:1.05;
+        color:#1d4ed8;
+        word-break:break-word;
+    }
+
+    .event-kpi-card__hint {
+        display:block;
+        margin-top:0.45rem;
+        font-size:0.78rem;
+        line-height:1.35;
+        color:var(--text-muted);
+    }
+
+    .event-summary-strip,
+    .event-status-panel {
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:1rem;
+        padding:0.95rem 1rem;
+        margin-bottom:1rem;
+        border-radius:16px;
+        border:1px solid rgba(15,118,110,0.12);
+        background:#fff;
+        box-shadow:0 10px 24px rgba(15,23,42,0.05);
+    }
+
+    .event-summary-strip__label,
+    .event-status-panel__label {
+        font-size:0.76rem;
+        font-weight:700;
+        text-transform:uppercase;
+        letter-spacing:0.06em;
+        color:#0f766e;
+        margin-bottom:0.25rem;
+    }
+
+    .event-summary-strip__value,
+    .event-status-panel__text {
+        color:var(--text-color, #0f172a);
+    }
+
+    .event-summary-strip__metric {
+        display:flex;
+        flex-direction:column;
+        align-items:flex-end;
+        gap:0.1rem;
+        white-space:nowrap;
+    }
+
+    .event-status-panel--paused {
+        border-color:rgba(245,158,11,0.2);
+        background:linear-gradient(135deg, rgba(245,158,11,0.14), rgba(255,255,255,0.95));
+    }
+
+    .event-status-panel--active {
+        border-color:rgba(59,130,246,0.15);
+        background:linear-gradient(135deg, rgba(59,130,246,0.10), rgba(255,255,255,0.95));
+    }
+
+    .event-status-panel--overdraft {
+        border-color:rgba(245,158,11,0.18);
+        background:linear-gradient(135deg, rgba(245,158,11,0.10), rgba(255,255,255,0.95));
+    }
+
+    .event-status-panel__body {
+        min-width:0;
+    }
+
+    .event-status-panel__action form {
+        margin:0;
+    }
+
+    .event-dev-toolbar,
+    .event-dev-panel {
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:1rem;
+        margin-bottom:1rem;
+        padding:0.95rem 1rem;
+        border-radius:16px;
+        border:1px solid rgba(17,24,39,0.12);
+        background:linear-gradient(135deg, rgba(17,24,39,0.04), rgba(255,255,255,0.98));
+        box-shadow:0 10px 24px rgba(15,23,42,0.05);
+    }
+
+    .event-dev-toolbar__label,
+    .event-dev-panel__eyebrow {
+        font-size:0.72rem;
+        font-weight:800;
+        text-transform:uppercase;
+        letter-spacing:0.08em;
+        color:#111827;
+        margin-bottom:0.25rem;
+    }
+
+    .event-dev-toolbar__text {
+        color:var(--text-muted);
+    }
+
+    .event-dev-panel {
+        flex-direction:column;
+        align-items:stretch;
+    }
+
+    .event-dev-panel__header {
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:0.75rem;
+    }
+
+    .event-dev-panel__grid {
+        display:grid;
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+        gap:0.75rem;
+    }
+
+    .event-dev-panel__state {
+        padding:0.85rem 1rem;
+        margin:0.9rem 0;
+        border-radius:14px;
+        border:1px solid rgba(17,24,39,0.12);
+        background:rgba(17,24,39,0.04);
+        color:#111827;
+        line-height:1.45;
+    }
+
+    .event-dev-actions {
+        display:grid;
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+        gap:0.9rem;
+        margin-top:1rem;
+    }
+
+    .event-dev-form {
+        padding:0.9rem;
+        border-radius:14px;
+        border:1px solid rgba(17,24,39,0.08);
+        background:#fff;
+    }
+
+    .event-dev-form .form-label {
+        font-size:0.82rem;
+        font-weight:700;
+        margin-bottom:0.45rem;
+    }
+
+    .event-dev-form-row {
+        display:flex;
+        gap:0.5rem;
+        align-items:center;
+        flex-wrap:wrap;
+    }
+
+    .event-dev-form-row--compact > * {
+        flex:1 1 120px;
+        min-width:0;
+    }
+
+    .event-dev-form .text-muted {
+        display:block;
+        margin-top:0.45rem;
+        font-size:0.78rem;
+    }
+
+    .event-dev-panel__item {
+        padding:0.8rem;
+        border-radius:14px;
+        background:#fff;
+        border:1px solid rgba(17,24,39,0.08);
+    }
+
+    .event-dev-panel__item span {
+        display:block;
+        font-size:0.72rem;
+        text-transform:uppercase;
+        letter-spacing:0.06em;
+        color:#6b7280;
+        margin-bottom:0.2rem;
+    }
+
+    .event-dev-panel__item strong {
+        display:block;
+        color:#111827;
+        word-break:break-word;
+    }
+
+    .event-upgrade-grid {
+        display:grid;
+        grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+        gap:1rem;
+    }
+
+    .event-upgrade-card {
+        border-radius:18px;
+        overflow:hidden;
+    }
+
+    .event-upgrade-card__header,
+    .event-upgrade-card__pricing,
+    .event-upgrade-card__meta,
+    .event-upgrade-card__qty-row {
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        gap:0.75rem;
+        flex-wrap:wrap;
+    }
+
+    .event-upgrade-card__title-block {
+        min-width:0;
+        flex:1 1 auto;
+    }
+
+    .event-upgrade-card__description {
+        font-size:0.82rem;
+        color:var(--text-muted);
+        margin-top:0.25rem;
+        line-height:1.4;
+    }
+
+    .event-upgrade-card__owned {
+        background:#0f766e;
+        color:#fff;
+        flex:0 0 auto;
+    }
+
+    .event-upgrade-card__price-line {
+        display:inline-flex;
+        align-items:baseline;
+        gap:0.25rem;
+        flex-wrap:wrap;
+    }
+
+    .event-level-modal-dialog {
+        max-width:520px;
+    }
+
+    .event-level-modal-content {
+        border-radius:18px;
+        overflow:hidden;
+        background:#fff;
+        color:#111827;
+    }
+
+    .event-level-modal {
+        display:none !important;
+    }
+
+    .event-level-modal.is-open {
+        display:flex !important;
+        position:fixed;
+        inset:0;
+        z-index:1055;
+        align-items:center;
+        justify-content:center;
+        padding:1rem;
+        background:rgba(15,23,42,0.58);
+        overflow:auto;
+    }
+
+    .event-level-modal.is-open .modal-dialog {
+        margin:0;
+        width:100%;
+        max-width:520px;
+        pointer-events:auto;
+    }
+
+    .event-level-modal .modal-header,
+    .event-level-modal .modal-body,
+    .event-level-modal .modal-footer {
+        padding-left:1rem;
+        padding-right:1rem;
+        background:#fff;
+        color:#111827;
+    }
+
+    .event-level-modal .modal-body {
+        display:flex;
+        flex-direction:column;
+        gap:0.85rem;
+    }
+
+    .event-level-modal .modal-body .mb-3 {
+        margin-bottom:0 !important;
+    }
+
+    .event-level-modal .level-count-field {
+        display:flex;
+        flex-direction:column;
+        gap:0.45rem;
+    }
+
+    .event-level-modal .level-count-input {
+        width:100%;
+        max-width:100%;
+        min-height:3rem;
+        font-size:1rem;
+    }
+
+    .event-level-modal .level-up-estimate {
+        border-radius:14px;
+        padding:0.85rem;
+        background:rgba(15,118,110,0.06);
+        border:1px solid rgba(15,118,110,0.12);
+        word-break:break-word;
+    }
+
+    .event-level-modal .level-up-estimate strong,
+    .event-level-modal .level-up-estimate span {
+        display:block;
+    }
+
+    .event-level-modal .form-label,
+    .event-level-modal .modal-title,
+    .event-level-modal .modal-body,
+    .event-level-modal .modal-footer,
+    .event-level-modal .modal-body strong,
+    .event-level-modal .modal-body span {
+        color:#111827;
+    }
+
+    .event-level-modal .btn-secondary {
+        background:#e5e7eb;
+        border-color:#e5e7eb;
+        color:#111827;
+    }
+
+    .event-level-modal .btn-secondary:hover {
+        background:#d1d5db;
+        border-color:#d1d5db;
+        color:#111827;
+    }
+
+@media (max-width: 767px) {
+    .event-economy-banner {
+        padding:0.85rem;
+        border-radius:16px;
+    }
+
+    .event-economy-banner__icon {
+        width:2.6rem;
+        height:2.6rem;
+        border-radius:12px;
+    }
+
+
+    .event-kpi-grid {
+        grid-template-columns:1fr;
+    }
+
+    .event-kpi-card__value {
+        font-size:1.25rem;
+    }
+
+    .event-summary-strip,
+    .event-status-panel {
+        flex-direction:column;
+        align-items:stretch;
+        padding:0.9rem;
+    }
+
+    .event-summary-strip__metric {
+        align-items:flex-start;
+        white-space:normal;
+    }
+
+    .event-upgrade-grid {
+        grid-template-columns:1fr;
+        gap:0.85rem;
+    }
+
+    .event-dev-toolbar {
+        flex-direction:column;
+        align-items:stretch;
+    }
+
+    .event-dev-toolbar__action .btn,
+    .event-dev-toolbar__action form {
+        width:100%;
+    }
+
+    .event-dev-panel__grid {
+        grid-template-columns:1fr;
+    }
+
+    .event-dev-actions {
+        grid-template-columns:1fr;
+    }
+
+    .event-dev-form-row {
+        flex-direction:column;
+        align-items:stretch;
+    }
+
+    .event-dev-form-row--compact > * {
+        flex:1 1 auto;
+        width:100%;
+    }
+
+
+    .account-show-page .event-upgrade-card .card-body {
+        padding: 0.75rem !important;
+    }
+
+    .account-show-page .event-upgrade-card .card-body > div,
+    .account-show-page .event-upgrade-card .card-body > form {
+        display: block !important;
+    }
+
+    .account-show-page .event-upgrade-card .card-body > div:first-child {
+        margin-bottom: 0.5rem;
+    }
+
+    .account-show-page .event-upgrade-card .btn,
+    .account-show-page .event-upgrade-card form .btn {
+        width: 100%;
+    }
+
+    .account-show-page .event-upgrade-card form {
+        gap: 0.5rem;
+    }
+
+    .account-show-page .event-upgrade-card form > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .account-show-page .event-upgrade-card .form-control,
+    .account-show-page .event-upgrade-card .form-control-sm {
+        min-height: 2.65rem;
+        max-width:100% !important;
+        width:100%;
+    }
+
+    .event-level-modal-dialog {
+        margin:0.75rem;
+        max-width: calc(100vw - 1.5rem);
+    }
+
+    .event-level-modal.is-open {
+        padding:0.75rem;
+    }
+
+    .event-level-modal.is-open .modal-content {
+        max-height: calc(100vh - 1.5rem);
+        overflow:auto;
+    }
+
+    .event-level-modal .modal-footer {
+        gap:0.5rem;
+    }
+
+    .event-level-modal .modal-footer .btn {
+        min-height:2.75rem;
+    }
+
+}

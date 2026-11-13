@@ -5843,3 +5843,28 @@ select:focus-visible, input:focus-visible, textarea:focus-visible {
     .acct-hero { color: var(--dark); background: none; box-shadow: none; border: 1px solid var(--gray-light); }
     .acct-actions, .acct-modbar, .acct-back { display: none; }
 }
+
+/* Page de détail d'un compte — ajustements mobiles */
+@media (max-width: 767px) {
+    .account-show-page .card-body {
+        padding: 0.85rem !important;
+    }
+    .account-show-page .modal-body,
+    .account-show-page .modal-footer {
+        padding: 0.9rem;
+    }
+
+    .account-show-page .modal-footer {
+        display:flex;
+        flex-direction:column-reverse;
+        align-items:stretch;
+    }
+
+    .account-show-page .modal-footer .btn {
+        width:100%;
+    }
+
+    .account-show-page .alert {
+        padding: 0.75rem !important;
+    }
+}
