@@ -244,7 +244,9 @@ window.initFlatpickrs = function () {
             dateFormat: 'd/m/Y H:i',
             allowInput: true,
             minuteIncrement: 1,
-            disableMobile: true
+            disableMobile: true,
+            // Dans une fenêtre <dialog> (premier plan), le calendrier doit y rester.
+            static: !!el.closest('dialog')
         });
     });
 
@@ -256,7 +258,8 @@ window.initFlatpickrs = function () {
             dateFormat: 'd/m/Y',
             allowInput: true,
             minDate: 'today',
-            disableMobile: true
+            disableMobile: true,
+            static: !!el.closest('dialog')
         });
     });
 };
@@ -264,3 +267,36 @@ window.initFlatpickrs = function () {
 document.addEventListener('DOMContentLoaded', function () {
     window.initFlatpickrs();
 });
+
+/* ───────────────────────────────────────────────────────────
+   Fenêtres <dialog> : [data-dialog-open="id"] ouvre, [data-close] ferme,
+   clic sur le fond ferme. Le focus revient au bouton d'origine.
+   ─────────────────────────────────────────────────────────── */
+document.addEventListener('click', function (e) {
+    var opener = e.target.closest('[data-dialog-open]');
+    if (opener) {
+        var dlg = document.getElementById(opener.getAttribute('data-dialog-open'));
+        if (dlg && typeof dlg.showModal === 'function') {
+            e.preventDefault();
+            dlg._opener = opener;
+            dlg.showModal();
+            if (typeof window.initFlatpickrs === 'function') window.initFlatpickrs();
+            var first = dlg.querySelector('input:not([type=hidden]):not([disabled]), select, textarea');
+            if (first) first.focus();
+        }
+        return;
+    }
+    if (e.target.closest('[data-close]')) {
+        var d = e.target.closest('dialog');
+        if (d) d.close();
+        return;
+    }
+    if (e.target.tagName === 'DIALOG' && e.target.open) {
+        var r = e.target.getBoundingClientRect();
+        var inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+        if (!inside) e.target.close();
+    }
+});
+document.addEventListener('close', function (e) {
+    if (e.target.tagName === 'DIALOG' && e.target._opener) e.target._opener.focus();
+}, true);

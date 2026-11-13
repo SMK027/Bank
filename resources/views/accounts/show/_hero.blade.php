@@ -116,6 +116,19 @@
     </dl>
 
     <div class="acct-actions">
+        <button type="button" class="acct-action acct-action--primary" data-dialog-open="dlg-tx" aria-haspopup="dialog">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i><span>{{ $__type === 'vault' ? 'Opération de caisse' : 'Opération' }}</span>
+        </button>
+        @if (!empty($deferredDebitEnabled))
+            <button type="button" class="acct-action" data-dialog-open="dlg-deferred" aria-haspopup="dialog">
+                <i class="bi bi-credit-card" aria-hidden="true"></i><span>Débit différé</span>
+            </button>
+        @endif
+        @if ($isOwner || $isModerator)
+            <button type="button" class="acct-action" data-dialog-open="dlg-share" aria-haspopup="dialog">
+                <i class="bi bi-person-plus" aria-hidden="true"></i><span>Partager</span>
+            </button>
+        @endif
         <a href="/accounts/{{ $__accId }}/statement" class="acct-action" title="Générer un relevé PDF">
             <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i><span>Relevé</span>
         </a>
@@ -167,6 +180,9 @@
     <div class="acct-modbar" role="toolbar" aria-label="Actions de modération">
         <span class="acct-modbar__title"><i class="bi bi-shield-check" aria-hidden="true"></i> Modération</span>
         <div class="acct-modbar__actions">
+            <button type="button" class="btn btn-sm btn-outline" data-dialog-open="dlg-mod" aria-haspopup="dialog">
+                <i class="bi bi-shield-lock" aria-hidden="true"></i> Opération modération
+            </button>
             @if ($isFrozen)
                 <form method="POST" action="/moderation/accounts/{{ $__accId }}/unfreeze">
                     @csrf

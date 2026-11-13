@@ -15,10 +15,7 @@
     </div>
     <div class="card-body">
         @if (!$hasUpcoming && !$hasPendingChecks)
-            <div class="empty-state">
-                <div class="empty-icon">🕐</div>
-                <p>Aucune opération à venir.</p>
-            </div>
+            <p class="empty-inline"><i class="bi bi-check2-circle" aria-hidden="true"></i> Aucune opération programmée.</p>
         @else
 
             @if ($hasPendingChecks)

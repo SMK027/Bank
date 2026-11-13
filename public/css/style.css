@@ -5987,3 +5987,52 @@ select:focus-visible, input:focus-visible, textarea:focus-visible {
     .tx-filters__actions .btn { flex: 1; width: auto; }
     .tx-day__head { top: var(--tb-height); }
 }
+
+/* =============================================================
+   Fenêtres modales (<dialog class="sheet">)
+   ============================================================= */
+.sheet {
+    width: min(560px, calc(100vw - 2rem));
+    max-height: min(90dvh, 900px);
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--border-radius-lg);
+    background: transparent;
+    overflow: visible;
+}
+.sheet::backdrop { background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(2px); }
+.sheet[open] { animation: sheet-in 0.18s ease-out; }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+.sheet__card {
+    max-height: min(90dvh, 900px);
+    margin: 0 !important;
+    display: flex; flex-direction: column;
+    border: 0 !important; box-shadow: var(--shadow-lg);
+}
+.sheet__card > .card-header { position: sticky; top: 0; z-index: 1; background: var(--white); flex-shrink: 0; }
+.sheet__card > .card-body { overflow-y: auto; overscroll-behavior: contain; }
+.sheet__close {
+    margin-left: auto; flex-shrink: 0;
+    width: 36px; height: 36px; border: 0; border-radius: 50%;
+    display: grid; place-items: center;
+    background: transparent; color: var(--gray); font-size: 1rem; cursor: pointer;
+}
+.sheet__close:hover { background: var(--gray-lighter); color: var(--dark); }
+.sheet--mod .card-header { border-bottom-color: #d0bfff; }
+.sheet .flatpickr-wrapper { display: block; }
+
+/* Action principale de l'en-tête de compte */
+.acct-action--primary { background: #fff; color: var(--acct-accent, var(--primary)); border-color: #fff; font-weight: 600; }
+.acct-action--primary:hover { background: rgba(255, 255, 255, 0.88); color: var(--acct-accent, var(--primary)); }
+
+@media (max-width: 600px) {
+    /* Sur mobile : panneau qui monte depuis le bas */
+    .sheet { width: 100vw; max-width: 100vw; max-height: 92dvh; margin: auto 0 0; border-radius: 18px 18px 0 0; }
+    .sheet__card { max-height: 92dvh; border-radius: 18px 18px 0 0 !important; }
+    .sheet__card > .card-body { padding-bottom: calc(1rem + env(safe-area-inset-bottom)) !important; }
+    @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+}
+@media (prefers-reduced-motion: reduce) { .sheet[open] { animation: none; } }
+
+.empty-inline { display: flex; align-items: center; gap: 0.5rem; margin: 0; color: var(--gray); font-size: 0.9rem; }

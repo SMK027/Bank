@@ -1,12 +1,13 @@
-<div class="account-detail-grid">
     <!-- Formulaire d'ajout de transaction -->
-    <div class="card mb-2">
+    <dialog class="sheet" id="dlg-tx" aria-labelledby="dlg-tx-title">
+    <div class="card card-static sheet__card">
         <div class="card-header">
             @if (($account['type'] ?? '') === 'vault')
-            <h3><i class="bi bi-safe2"></i> Opération de caisse</h3>
+            <h3 id="dlg-tx-title"><i class="bi bi-safe2"></i> Opération de caisse</h3>
             @else
-            <h3><i class="bi bi-plus-circle"></i> Nouvelle opération</h3>
+            <h3 id="dlg-tx-title"><i class="bi bi-plus-circle"></i> Nouvelle opération</h3>
             @endif
+            <button type="button" class="sheet__close" data-close aria-label="Fermer"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
         <div class="card-body">
             @if (($account['type'] ?? '') === 'vault')
@@ -516,14 +517,17 @@
             @endif {{-- fin vault/standard --}}
         </div>
     </div>
+    </dialog>
 
     <!-- ── Opérations modération (modérateurs uniquement) ─────────────── -->
     @if ($isModerator)
     @php $modCats = \App\Repositories\TransactionRepository::MODERATION_CATEGORIES; @endphp
-    <div class="card mb-2" style="border-left:3px solid var(--warning,#f59e0b);">
+    <dialog class="sheet sheet--mod" id="dlg-mod" aria-labelledby="dlg-mod-title">
+    <div class="card card-static sheet__card">
         <div class="card-header" style="display:flex;align-items:center;gap:0.5rem;">
             <i class="bi bi-shield-lock-fill" style="color:var(--warning,#f59e0b);"></i>
-            <h3 style="margin:0;">Opérations modération</h3>
+            <h3 id="dlg-mod-title" style="margin:0;">Opérations modération</h3>
+            <button type="button" class="sheet__close" data-close aria-label="Fermer"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
         <div class="card-body">
             <p style="font-size:0.83rem;color:var(--text-muted);margin-bottom:0.85rem;">
@@ -575,6 +579,7 @@
             </form>
         </div>
     </div>
+    </dialog>
     <script>
     function modTxPreview() {
         var val = parseFloat(document.getElementById('mod-amount').value);
@@ -605,9 +610,11 @@
 
     <!-- Formulaire débit différé (si activé sur le compte) -->
     @if (!empty($deferredDebitEnabled))
-    <div class="card mb-2" style="border-left:3px solid var(--info, #3b82f6);">
+    <dialog class="sheet" id="dlg-deferred" aria-labelledby="dlg-deferred-title">
+    <div class="card card-static sheet__card">
         <div class="card-header">
-            <h3><i class="bi bi-credit-card"></i> Opération à débit différé</h3>
+            <h3 id="dlg-deferred-title"><i class="bi bi-credit-card"></i> Opération à débit différé</h3>
+            <button type="button" class="sheet__close" data-close aria-label="Fermer"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
         <div class="card-body">
             @if ($isFrozen)
@@ -871,13 +878,16 @@
             @endif
         </div>
     </div>
+    </dialog>
     @endif
 
     <!-- Partage de compte (propriétaire ou modérateur, interdit pour comptes mineurs sauf modérateur) -->
     @if ($isMinorAccount && $isOwner && !$isModerator)
-    <div class="card mb-2" style="border-left:4px solid #f59e0b;">
+    <dialog class="sheet" id="dlg-share" aria-labelledby="dlg-share-title">
+    <div class="card card-static sheet__card">
         <div class="card-header">
-            <h3><i class="bi bi-person-plus"></i> Partager l'accès</h3>
+            <h3 id="dlg-share-title"><i class="bi bi-person-plus"></i> Partager l'accès</h3>
+            <button type="button" class="sheet__close" data-close aria-label="Fermer"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
         <div class="card-body">
             <div class="alert alert-warning" style="margin:0;display:flex;align-items:center;gap:0.6rem;">
@@ -887,10 +897,13 @@
             </div>
         </div>
     </div>
+    </dialog>
     @elseif ($isOwner || $isModerator)
-    <div class="card mb-2">
+    <dialog class="sheet" id="dlg-share" aria-labelledby="dlg-share-title">
+    <div class="card card-static sheet__card">
         <div class="card-header">
-            <h3><i class="bi bi-person-plus"></i> Partager l'accès</h3>
+            <h3 id="dlg-share-title"><i class="bi bi-person-plus"></i> Partager l'accès</h3>
+            <button type="button" class="sheet__close" data-close aria-label="Fermer"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
         <div class="card-body">
             @if ($isModerator && !$isOwner)
@@ -979,6 +992,7 @@
             @endif
         </div>
     </div>
+    </dialog>
     @endif
 
     <!-- Responsables légaux (compte mineur) -->
@@ -1025,4 +1039,3 @@
         </div>
     </div>
     @endif
-</div>
