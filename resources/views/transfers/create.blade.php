@@ -195,12 +195,14 @@ $personalSenderSharedAccounts = array_values(array_filter($sharedAccounts, fn(ar
                                     style="flex:1;">
                                 <i class="bi bi-calendar-event"></i> Planifié
                             </button>
+@if (feature_enabled('transfers.recurring'))
                             <button type="button" id="sched-btn-recur-p"
                                     onclick="setSchedMode('p','recurring')"
                                     class="btn btn-sm btn-outline-secondary"
                                     style="flex:1;">
                                 <i class="bi bi-arrow-repeat"></i> Récurrent
                             </button>
+                            @endif
                         </div>
                         <div id="sched-date-p" style="display:none;">
                             <label for="scheduled_at-p" class="form-label" style="font-size:0.85rem; color:var(--text-muted);">

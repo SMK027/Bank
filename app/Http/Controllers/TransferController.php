@@ -16,6 +16,7 @@ use App\Repositories\TransactionRepository;
 use App\Repositories\TransferRepository;
 use App\Repositories\UserRepository;
 use App\Services\CurrencyConverter;
+use Illuminate\Support\Facades\DB;
 
 class TransferController extends Controller
 {
@@ -122,7 +123,10 @@ class TransferController extends Controller
 
         $fromId      = (int) $data['from_account_id'];
         $toId        = (int) $data['to_account_id'];
-        $isRecurring = (int) ($data['interval_days'] ?? 0) > 0;
+        // Récurrent dès qu'un intervalle ou une première échéance est saisi
+        // (un intervalle de 0 est alors refusé au lieu d'être ignoré).
+        $isRecurring = trim((string) ($data['interval_days'] ?? '')) !== ''
+            || trim((string) ($data['first_execution_at'] ?? '')) !== '';
         $modMode = $this->isModerator() && ($data['mode'] ?? '') === 'moderation';
 
         // Destinataire choisi dans le carnet de bénéficiaires (« b:<id de l'ami> ») :
@@ -270,6 +274,7 @@ class TransferController extends Controller
 
         // ── Virement récurrent ────────────────────────────────────────────────
         if ($isRecurring) {
+            $this->requireFeature('transfers.recurring');
             $intervalDays = (int) $data['interval_days'];
             if ($intervalDays < 1) {
                 $this->setFlash('danger', "L'intervalle entre chaque virement doit être d'au moins 1 jour.");
@@ -337,13 +342,21 @@ class TransferController extends Controller
         }
         // ─────────────────────────────────────────────────────────────────────
 
+        // Date future : virement planifié. Date passée : exécution immédiate
+        // avec cette date comme date d'effet (affichée dans l'historique).
         $scheduledAt = null;
+        $effectiveAt = null;
         if (!empty($data['scheduled_at'])) {
             $dt = parse_datetime_input($data['scheduled_at']);
-            if ($dt) {
-                if ($this->isModerator() || $dt->getTimestamp() > time()) {
-                    $scheduledAt = $dt->format('Y-m-d H:i:s');
-                }
+            if (!$dt) {
+                $this->setFlash('danger', 'La date du virement est invalide (format attendu : jj/mm/aaaa hh:mm).');
+                $this->redirect('/transfers/create' . ($modMode ? '?tab=moderation' : ''));
+                return;
+            }
+            if ($dt->getTimestamp() > time()) {
+                $scheduledAt = $dt->format('Y-m-d H:i:s');
+            } else {
+                $effectiveAt = $dt->format('Y-m-d H:i:s');
             }
         }
         $label = 'Virement' . ($motif !== '' ? ' — ' . $motif : '');
@@ -443,6 +456,13 @@ class TransferController extends Controller
             $convertedAmount
         );
 
+        if ($effectiveAt !== null) {
+            DB::table('transactions')->whereIn('id', [$debitTxId, $creditTxId])
+                ->update(['created_at' => $effectiveAt]);
+            DB::table('transfers')->where('id', $transferId)
+                ->update(['created_at' => $effectiveAt, 'executed_at' => $effectiveAt]);
+        }
+
         // Vérification du franchissement du seuil d'alerte (virement immédiat uniquement)
         if ($scheduledAt === null && AccountRepository::crossedAlertThreshold($fromAccount, $balance, $balance - $amount)) {
             $this->notifModel->sendBalanceAlert(
@@ -496,12 +516,13 @@ class TransferController extends Controller
                 )
                 : '';
             $this->setFlash('success', sprintf(
-                'Virement de %s %s effectué de « %s » vers « %s »%s.',
+                'Virement de %s %s effectué de « %s » vers « %s »%s%s.',
                 number_format($amount, 2, ',', ' '),
                 $fromAccount['currency'],
                 $fromAccount['name'],
                 $toAccount['name'],
-                $convInfo
+                $convInfo,
+                $effectiveAt !== null ? ', avec date d\'effet au ' . date('d/m/Y à H\hi', strtotime($effectiveAt)) : ''
             ));
             // Notifier le propriétaire du compte destinataire s'il est différent de l'émetteur
             $toOwner = $this->userModel->find((int) $toAccount['user_id']);
@@ -543,7 +564,7 @@ class TransferController extends Controller
      */
     public function listRecurring()
     {
-        $this->requireFeature('transfers.recurring');
+        // Consultation toujours possible : le flag ne bloque que la création.
         $userId = $this->getCurrentUserId();
 
         $all = $this->recurringTransferModel->getByUser($userId);
@@ -568,7 +589,7 @@ class TransferController extends Controller
      */
     public function cancelRecurring(string $id)
     {
-        $this->requireFeature('transfers.recurring');
+        // Annulation toujours possible : le flag ne bloque que la création.
 
         $recId  = (int) $id;
         $userId = $this->getCurrentUserId();
