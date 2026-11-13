@@ -200,9 +200,9 @@ class TransactionController extends Controller
                 if ($already + $amount > $limit) {
                     $remaining = max(0.0, $limit - $already);
                     $this->setFlash('danger', sprintf(
-                        'Plafond mensuel insuffisant pour la carte %s. Déjà utilisé : %.2f € / %.2f €. Montant demandé : %.2f €. Disponible : %.2f €.',
+                        'Plafond mensuel insuffisant pour la carte %s. Déjà utilisé : %s € / %s €. Montant demandé : %s €. Disponible : %s €.',
                         PaymentCardRepository::mask($card['card_number']),
-                        $already, $limit, $amount, $remaining
+                        fmt_number((float) $already), fmt_number((float) $limit), fmt_number((float) $amount), fmt_number((float) $remaining)
                     ));
                     $this->redirect('/accounts/' . $accountId);
                     return;
@@ -609,8 +609,8 @@ class TransactionController extends Controller
         if ($amount > $available) {
             if (!$this->isModerator() || empty($data['force_override'])) {
                 $this->setFlash('danger', sprintf(
-                    'Fonds insuffisants. Solde à venir : %.2f € (+ découvert %.2f € = %.2f € disponibles). Montant demandé : %.2f €.',
-                    $futureBalance, $overdraft, $available, $amount
+                    'Fonds insuffisants. Solde à venir : %s € (+ découvert %s € = %s € disponibles). Montant demandé : %s €.',
+                    fmt_number((float) $futureBalance), fmt_number((float) $overdraft), fmt_number((float) $available), fmt_number((float) $amount)
                 ));
                 $this->redirect('/accounts/' . $accountId);
                 return;
@@ -632,9 +632,9 @@ class TransactionController extends Controller
                 if ($already + $amount > $limit) {
                     $remaining = max(0.0, $limit - $already);
                     $this->setFlash('danger', sprintf(
-                        'Plafond mensuel insuffisant pour la carte %s. Déjà utilisé : %.2f € / %.2f €. Montant demandé : %.2f €. Disponible : %.2f €.',
+                        'Plafond mensuel insuffisant pour la carte %s. Déjà utilisé : %s € / %s €. Montant demandé : %s €. Disponible : %s €.',
                         PaymentCardRepository::mask($card['card_number']),
-                        $already, $limit, $amount, $remaining
+                        fmt_number((float) $already), fmt_number((float) $limit), fmt_number((float) $amount), fmt_number((float) $remaining)
                     ));
                     $this->redirect('/accounts/' . $accountId);
                     return;
@@ -708,8 +708,8 @@ class TransactionController extends Controller
         );
 
         $this->setFlash('success', sprintf(
-            'Opération à débit différé enregistrée (%.2f €). Sera débitée le %s.',
-            $amount,
+            'Opération à débit différé enregistrée (%s €). Sera débitée le %s.',
+            fmt_number((float) $amount),
             $dtPeriod->format('d/m/Y')
         ));
         $this->redirect('/accounts/' . $accountId);

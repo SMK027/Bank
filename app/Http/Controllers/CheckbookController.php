@@ -365,9 +365,9 @@ class CheckbookController extends Controller
             );
 
             $this->setFlash('success', sprintf(
-                'Chèque n°%d (%.2f €) confirmé comme encaissé.',
+                'Chèque n°%d (%s €) confirmé comme encaissé.',
                 (int) $check['check_number'],
-                (float) $check['amount']
+                fmt_number((float) $check['amount'])
             ));
         } else {
             $this->setFlash('danger', 'Impossible de confirmer l\'encaissement.');
@@ -432,9 +432,9 @@ class CheckbookController extends Controller
                 targetAccountId: $accId
             );
             $this->setFlash('success', sprintf(
-                'Chèque n°%d (%.2f €) confirmé comme encaissé — débit effectué.',
+                'Chèque n°%d (%s €) confirmé comme encaissé — débit effectué.',
                 (int) $check['check_number'],
-                (float) $check['amount']
+                fmt_number((float) $check['amount'])
             ));
         } else {
             $this->setFlash('danger', 'Impossible de confirmer l\'encaissement.');

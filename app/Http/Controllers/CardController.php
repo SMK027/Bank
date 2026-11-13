@@ -180,7 +180,10 @@ class CardController extends Controller
         }
 
         if (!AccountRepository::typeAllowsCard($account['type'] ?? '')) {
-            $this->setFlash('danger', 'Les comptes d\'épargne ne peuvent pas être associés à une carte bancaire.');
+            $this->setFlash('danger', sprintf(
+                'Un compte de type « %s » ne peut pas être associé à une carte bancaire.',
+                AccountRepository::TYPES[$account['type'] ?? '']['label'] ?? ($account['type'] ?? '')
+            ));
             $this->redirect('/cards/create');
             return;
         }
@@ -234,8 +237,8 @@ class CardController extends Controller
             'masked'  => PaymentCardRepository::mask($cardNumber),
         ], targetAccountId: $accountId);
 
-        $this->setFlash('success', 'Carte enregistrée. Numéro complet : ' . PaymentCardRepository::mask($cardNumber) . '. Conservez-le précieusement (visible une seule fois).');
-        // Pour un POC : on peut afficher le numéro complet une fois.
+        // Le numéro complet est affiché une seule fois par la page des cartes
+        // (encadré « Carte enregistrée ») : pas de message flash en doublon.
         session()->put('card_just_created', ['number' => $cardNumber, 'card_id' => $cardId]);
         $this->redirect('/cards');
     }
@@ -262,7 +265,10 @@ class CardController extends Controller
         }
 
         if (!AccountRepository::typeAllowsCard($account['type'] ?? '')) {
-            $this->setFlash('danger', 'Les comptes d\'épargne ne peuvent pas être associés à une carte bancaire.');
+            $this->setFlash('danger', sprintf(
+                'Un compte de type « %s » ne peut pas être associé à une carte bancaire.',
+                AccountRepository::TYPES[$account['type'] ?? '']['label'] ?? ($account['type'] ?? '')
+            ));
             $this->redirect('/cards');
             return;
         }

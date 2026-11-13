@@ -8,7 +8,7 @@
             <h2><i class="bi bi-credit-card-2-front"></i> Enregistrer une carte bancaire</h2>
             <p class="text-muted">
                 Choisissez les <strong>4 derniers chiffres</strong> de votre future carte. Le reste du numéro
-                sera généré automatiquement. Les comptes d'épargne ne peuvent pas être associés à une carte.
+                sera généré automatiquement. Les comptes d'épargne, coffres et comptes événementiels ne peuvent pas être associés à une carte.
             </p>
 
             <form method="POST" action="/cards">

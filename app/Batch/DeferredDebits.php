@@ -202,8 +202,8 @@ class DeferredDebits extends BatchProcess
                         'insufficient_balance' => 'solde insuffisant',
                         default                => 'erreur technique',
                     };
-                    $bodyLines[] = sprintf('  – %.2f € (%s) : %s.',
-                        $f['amount'], $f['category'], $reasonLabel);
+                    $bodyLines[] = sprintf('  – %s € (%s) : %s.',
+                        fmt_number((float) ($f['amount'])), $f['category'], $reasonLabel);
                 }
             }
 

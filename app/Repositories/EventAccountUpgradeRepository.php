@@ -897,10 +897,10 @@ class EventAccountUpgradeRepository extends Repository
         if (($balance - $cost) < -$overdraftLimit) {
             if (!$this->isDeveloperModeActive()) {
                 return sprintf(
-                    'Fonds insuffisants : solde %.2f €, coût total %.2f €, découvert autorisé %.2f €.',
-                    $balance,
-                    $cost,
-                    $overdraftLimit
+                    'Fonds insuffisants : solde %s €, coût total %s €, découvert autorisé %s €.',
+                    fmt_number((float) $balance),
+                    fmt_number((float) $cost),
+                    fmt_number((float) $overdraftLimit)
                 );
             }
         }

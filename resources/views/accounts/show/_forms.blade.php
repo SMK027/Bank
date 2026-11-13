@@ -144,8 +144,8 @@
             @php else: /* ── Formulaire standard (comptes non-vault) ─────────── */ @endphp
             @if ($isFrozen)
             <div class="alert alert-danger alert-row alert-row--tight">
-                <i class="bi bi-slash-circle alert-icon"></i>
-                <span><strong>Compte en résiliation.</strong> L'enregistrement de nouvelles opérations est désactivé.</span>
+                <i class="bi bi-snow alert-icon"></i>
+                <span><strong>Compte gelé.</strong> Les opérations sortantes sont bloquées ; seules les entrées peuvent être enregistrées.</span>
             </div>
             @else
             @if ($isDisabled && $isModerator)

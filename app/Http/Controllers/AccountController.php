@@ -234,8 +234,8 @@ class AccountController extends Controller
         if ($this->eventAccountUpgradeModel->upgradeEventOverdraftLimit($accountId, 1.0)) {
             $newLimit = $this->eventAccountUpgradeModel->getEventOverdraftLimit($accountId);
             $this->setFlash('success', $this->eventAccountUpgradeModel->isDeveloperModeActive()
-                ? sprintf('Découvert renforcé gratuitement en mode développeur : limite portée à %.2f €.', $newLimit)
-                : sprintf('Découvert renforcé : limite portée à %.2f €.', $newLimit));
+                ? sprintf('Découvert renforcé gratuitement en mode développeur : limite portée à %s €.', fmt_number((float) $newLimit))
+                : sprintf('Découvert renforcé : limite portée à %s €.', fmt_number((float) $newLimit)));
         } else {
             $this->setFlash('danger', 'Amélioration impossible : fonds insuffisants ou limite maximale atteinte.');
         }
@@ -268,7 +268,7 @@ class AccountController extends Controller
         }
 
         if ($this->eventAccountUpgradeModel->setDeveloperOverdraftLimit($accountId, $limit)) {
-            $this->setFlash('success', sprintf('Découvert développeur appliqué : %.2f €.', $limit));
+            $this->setFlash('success', sprintf('Découvert développeur appliqué : %s €.', fmt_number((float) $limit)));
         } else {
             $this->setFlash('danger', 'Impossible d’appliquer la limite développeur.');
         }
@@ -375,7 +375,7 @@ class AccountController extends Controller
 
         $compensation = $this->eventAccountUpgradeModel->resumePassiveIncome($accountId);
         if ($compensation > 0.0) {
-            $this->setFlash('success', sprintf('Versement automatique réactivé. Un crédit de %.2f € a été ajouté pour compenser la pause.', $compensation));
+            $this->setFlash('success', sprintf('Versement automatique réactivé. Un crédit de %s € a été ajouté pour compenser la pause.', fmt_number((float) $compensation)));
         } else {
             $this->setFlash('success', 'Versement automatique réactivé.');
         }

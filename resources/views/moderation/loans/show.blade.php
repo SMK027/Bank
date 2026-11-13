@@ -92,7 +92,11 @@ $isOrphaned = empty($loan['account_id']);
     </div>
     <div class="card" style="padding:1rem;">
         <div style="font-size:0.75rem;font-weight:600;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.25rem">Versement des fonds</div>
-        @if (!empty($loan['disburse_funds']))
+        @if (!empty($loan['disburse_funds']) && ($loan['status'] ?? '') === \App\Repositories\LoanRepository::STATUS_PENDING)
+            <span class="badge badge-warning"><i class="bi bi-hourglass-split"></i> Versés à l'acceptation</span>
+        @elseif (!empty($loan['disburse_funds']) && empty($loan['credit_tx_id']))
+            <span class="badge badge-secondary"><i class="bi bi-slash-circle"></i> Non versés</span>
+        @elseif (!empty($loan['disburse_funds']))
             <span class="badge badge-success"><i class="bi bi-cash-stack"></i> Fonds versés</span>
         @else
             <span class="badge badge-secondary"><i class="bi bi-slash-circle"></i> Sans versement</span>

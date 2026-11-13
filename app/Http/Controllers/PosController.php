@@ -351,8 +351,8 @@ class PosController extends Controller
             if ($customerAmount > $remaining) {
                 $this->logFailure($user, $merchantAccount, $amount, $label, $merchant, 'card_limit_exceeded', $card);
                 $errors[] = sprintf(
-                    'Plafond mensuel de la carte dépassé. Restant disponible ce mois-ci : %.2f %s.',
-                    max(0, $remaining),
+                    'Plafond mensuel de la carte dépassé. Restant disponible ce mois-ci : %s %s.',
+                    fmt_number((float) (max(0, $remaining))),
                     $customerCurrency
                 );
                 $this->renderForm($user, $merchantAccounts, $form, $errors);
@@ -482,8 +482,8 @@ class PosController extends Controller
                 'card',
                 $deferred ? 'Paiement par carte (différé)' : 'Paiement par carte',
                 sprintf(
-                    'Débit de %.2f %s chez %s (%s) — carte %s%s.',
-                    $customerAmount, $customerCurrency, $merchant, $label, $masked, $deferredFr
+                    'Débit de %s %s chez %s (%s) — carte %s%s.',
+                    fmt_number((float) $customerAmount), $customerCurrency, $merchant, $label, $masked, $deferredFr
                 ),
                 '/accounts/' . (int) $customerAccount['id']
             );
@@ -493,8 +493,8 @@ class PosController extends Controller
                     'card',
                     'Encaissement TPE',
                     sprintf(
-                        'Encaissement de %.2f %s — %s (carte %s).',
-                        $merchantAmount, $merchantCurrency, $label, $masked
+                        'Encaissement de %s %s — %s (carte %s).',
+                        fmt_number((float) $merchantAmount), $merchantCurrency, $label, $masked
                     ),
                     '/accounts/' . (int) $merchantAccount['id']
                 );
@@ -1224,14 +1224,14 @@ class PosController extends Controller
                 $notifAmount = $remainingAmount > 0.001 ? $remainingAmount : 0.0;
                 $notifMsg = $notifAmount > 0
                     ? sprintf(
-                        'Le paiement de %.2f %s a été annulé par la modération. %.2f %s vous ont été recrédités%s.',
-                        $amount, $currency,
-                        $notifAmount, $currency,
+                        'Le paiement de %s %s a été annulé par la modération. %s %s vous ont été recrédités%s.',
+                        fmt_number((float) $amount), $currency,
+                        fmt_number((float) $notifAmount), $currency,
                         $reason !== '' ? ' (motif : ' . $reason . ')' : ''
                     )
                     : sprintf(
-                        'Le paiement de %.2f %s a été annulé par la modération%s. Le montant total avait déjà été remboursé.',
-                        $amount, $currency,
+                        'Le paiement de %s %s a été annulé par la modération%s. Le montant total avait déjà été remboursé.',
+                        fmt_number((float) $amount), $currency,
                         $reason !== '' ? ' (motif : ' . $reason . ')' : ''
                     );
                 $notif->notify(
@@ -1250,8 +1250,8 @@ class PosController extends Controller
                         'card',
                         'Encaissement TPE annulé',
                         sprintf(
-                            'Un encaissement TPE de %.2f %s a été annulé par la modération.',
-                            $amount, $currency
+                            'Un encaissement TPE de %s %s a été annulé par la modération.',
+                            fmt_number((float) $amount), $currency
                         ),
                         '/accounts/' . $merchantAccountId
                     );
@@ -1324,8 +1324,8 @@ class PosController extends Controller
 
         if ($refundAmount > $refundable + 0.001) {
             $this->setFlash('danger', sprintf(
-                'Le montant dépasse le plafond remboursable (%.2f %s).',
-                $refundable,
+                'Le montant dépasse le plafond remboursable (%s %s).',
+                fmt_number((float) $refundable),
                 $currency
             ));
             $this->redirect('/moderation/pos-payments');
@@ -1409,8 +1409,8 @@ class PosController extends Controller
                     'card',
                     'Remboursement TPE',
                     sprintf(
-                        'Un remboursement de %.2f %s a été effectué par la modération%s.',
-                        $refundAmount,
+                        'Un remboursement de %s %s a été effectué par la modération%s.',
+                        fmt_number((float) $refundAmount),
                         $currency,
                         $reason !== '' ? ' (motif : ' . $reason . ')' : ''
                     ),
@@ -1422,8 +1422,8 @@ class PosController extends Controller
         }
 
         $this->setFlash('success', sprintf(
-            'Remboursement de %.2f %s effectué pour le paiement TPE #%d.',
-            $refundAmount,
+            'Remboursement de %s %s effectué pour le paiement TPE #%d.',
+            fmt_number((float) $refundAmount),
             $currency,
             $paymentId
         ));

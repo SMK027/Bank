@@ -183,6 +183,14 @@ function fmt_amount_smart(float $amount, int $decimals = 2): string
 }
 
 /**
+ * Formate un montant pour un message destiné à l'utilisateur : « 1 234,56 ».
+ */
+function fmt_number(float $amount): string
+{
+    return number_format($amount, 2, ',', ' ');
+}
+
+/**
  * Convertit une saisie de montant en nombre arrondi au centime.
  *
  * Accepte la virgule ou le point décimal et les séparateurs de milliers

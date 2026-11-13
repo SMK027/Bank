@@ -375,7 +375,7 @@ class MobileApiController extends ApiController
                     (int) $card['user_id'],
                     'pos_charge',
                     'Paiement par carte',
-                    sprintf('Débit de %.2f %s sur la carte %s — %s', $customerAmount, $customerAccount['currency'] ?? 'EUR', $masked, $label),
+                    sprintf('Débit de %s %s sur la carte %s — %s', fmt_number((float) $customerAmount), $customerAccount['currency'] ?? 'EUR', $masked, $label),
                     '/transactions'
                 );
             } else {
@@ -383,7 +383,7 @@ class MobileApiController extends ApiController
                     (int) $card['user_id'],
                     'pos_refund',
                     'Remboursement sur carte',
-                    sprintf('Crédit de %.2f %s sur la carte %s — %s', $customerAmount, $customerAccount['currency'] ?? 'EUR', $masked, $label),
+                    sprintf('Crédit de %s %s sur la carte %s — %s', fmt_number((float) $customerAmount), $customerAccount['currency'] ?? 'EUR', $masked, $label),
                     '/transactions'
                 );
             }
