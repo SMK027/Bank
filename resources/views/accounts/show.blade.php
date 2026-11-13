@@ -50,173 +50,253 @@
  */
 @endphp
 <div class="account-show-page">
-<div class="page-header">
-    <div>
-        <h1>
-            <i class="bi bi-wallet2"></i> {{ $account['name'] }}
+@php
+    $__type        = $account['type'] ?? '';
+    $__typeLabel   = \App\Repositories\AccountRepository::TYPES[$__type]['label'] ?? 'Compte';
+    $__typeIcon    = ['standard' => 'bi-wallet2', 'pro' => 'bi-briefcase', 'joint' => 'bi-people', 'vault' => 'bi-safe2',
+                      'savings' => 'bi-piggy-bank', 'online' => 'bi-globe2', 'event' => 'bi-calendar2-week', 'minor' => 'bi-person-heart'][$__type] ?? 'bi-wallet2';
+    $__cur         = $account['currency'];
+    $__accId       = (int) $account['id'];
+    $activeRecurring = count(array_filter($recurringTransfers ?? [], fn ($r) => ($r['status'] ?? '') === 'active'));
+    $__posCount    = count(array_filter($posPayments ?? [], fn ($p) => empty($p['cancelled_at'])));
+
+    // Découvert (utilisé aussi par la fenêtre « Prélever agios »)
+    $typeAllowsOd      = \App\Repositories\AccountRepository::typeAllowsOverdraft($__type ?: 'standard');
+    $overdraftLimit    = $typeAllowsOd ? -(float) ($account['overdraft'] ?? 0) : 0.0;
+    $isOverdraftExceed = $balance < $overdraftLimit;
+    $_od               = (float) $account['overdraft'];
+    $_ratio            = $balance < 0 ? ($_od > 0 ? (int) min(100, round(abs($balance) / $_od * 100)) : 100) : 0;
+    $_fillClass        = $_ratio >= 100 ? 'overdraft-full' : ($_ratio >= 75 ? 'overdraft-critical' : '');
+
+    $__showCap = \App\Repositories\AccountRepository::typeHasCap($__type) && (float) ($account['cap'] ?? 0) > 0;
+@endphp
+
+<section class="acct-hero acct-hero--{{ $__type ?: 'standard' }} {{ $isFrozen ? 'is-frozen' : '' }} {{ $isDisabled ? 'is-disabled' : '' }}" aria-labelledby="acct-title">
+    <div class="acct-hero__top">
+        <a href="{{ $isModerator && !$isOwner ? '/moderation' : '/dashboard' }}" class="acct-back">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> {{ $isModerator && !$isOwner ? 'Modération' : 'Mes comptes' }}
+        </a>
+        <div class="acct-hero__badges">
             @if (!empty($account['internal']))
-                <span class="badge" style="background:var(--warning,#f59e0b);color:#fff;font-size:0.55em;vertical-align:middle;" title="Compte interne de modération (test) — non partageable"><i class="bi bi-tools"></i> Interne</span>
+                <span class="badge badge-internal" title="Compte interne de modération (test) — non partageable"><i class="bi bi-tools" aria-hidden="true"></i> Interne</span>
             @endif
             @if ($isFrozen)
-                <span class="badge badge-frozen" style="font-size:0.55em;vertical-align:middle;"><i class="bi bi-snow"></i> Gelé</span>
+                <span class="badge badge-frozen"><i class="bi bi-snow" aria-hidden="true"></i> Gelé</span>
             @endif
             @if ($isDisabled)
-                <span class="badge" style="background:var(--danger);color:#fff;font-size:0.55em;vertical-align:middle;"><i class="bi bi-slash-circle"></i> En résiliation</span>
+                <span class="badge badge-closing"><i class="bi bi-slash-circle" aria-hidden="true"></i> En résiliation</span>
             @endif
             @if (!empty($account['hidden_from_owner']))
-                <span class="badge" style="background:#6b7280;color:#fff;font-size:0.55em;vertical-align:middle;" title="Ce compte est masqué pour son propriétaire"><i class="bi bi-eye-slash"></i> Masqué</span>
+                <span class="badge badge-neutral" title="Ce compte est masqué pour son propriétaire"><i class="bi bi-eye-slash" aria-hidden="true"></i> Masqué</span>
             @endif
-            @if (($account['type'] ?? '') === 'event')
-                <span class="badge" style="background:#0f766e;color:#fff;font-size:0.55em;vertical-align:middle;">
-                    <i class="bi bi-calendar2-week"></i> Événementiel
-                </span>
+            @if ($isGuardian)
+                <span class="badge badge-warning"><i class="bi bi-person-lock" aria-hidden="true"></i> Responsable légal</span>
             @endif
-        </h1>
-        <p class="page-description">
-            @if ($isOwner)
-                Mon compte — Devise : {{ $account['currency'] }}
-            @elseif ($isGuardian)
-                <span class="badge" style="background:#f59e0b;color:#fff;margin-right:0.4rem;"><i class="bi bi-person-lock"></i> Responsable légal</span>
-                @if ($isModerator)
-                    <span class="badge badge-mod" style="margin-right:0.4rem;"><i class="bi bi-shield-check"></i> Modérateur</span>
+            @if ($isModerator && !$isOwner)
+                <span class="badge badge-mod"><i class="bi bi-shield-check" aria-hidden="true"></i> Vue modérateur</span>
+            @endif
+        </div>
+    </div>
+
+    <div class="acct-hero__identity">
+        <span class="acct-hero__icon" aria-hidden="true"><i class="bi {{ $__typeIcon }}"></i></span>
+        <div class="acct-hero__name">
+            <h1 id="acct-title">{{ $account['name'] }}</h1>
+            <p>
+                {{ $__typeLabel }} · {{ $__cur }}
+                @if (!$isOwner)
+                    · {{ $isGuardian ? 'Compte de' : ($isModerator ? 'Propriétaire :' : 'Partagé par') }} <strong>{{ $owner['username'] ?? 'Inconnu' }}</strong>
                 @endif
-                Compte de {{ $owner['username'] ?? 'Inconnu' }} — Devise : {{ $account['currency'] }}
-            @elseif ($isModerator && !$isOwner)
-                <span class="badge badge-mod" style="margin-right:0.4rem;"><i class="bi bi-shield-check"></i> Vue modérateur</span>
-                Propriétaire : {{ $owner['username'] ?? 'Inconnu' }} — Devise : {{ $account['currency'] }}
-            @else
-                Compte partagé par {{ $owner['username'] ?? 'Inconnu' }} — Devise : {{ $account['currency'] }}
-            @endif
-        </p>
-        @if (($account['type'] ?? '') === 'event')
-            <p class="page-description" style="margin-top:0.25rem;color:#0f766e;">
-                <i class="bi bi-calendar-x"></i>
-                Fin de validité: <strong>{!! !empty($account['event_end_at']) ? e((new DateTime($account['event_end_at']))->format('d/m/Y à H\hi')) : 'Non définie' !!}</strong>
-                · Compte non reconductible.
+                @if ($__type === 'event')
+                    · <span class="acct-hero__event"><i class="bi bi-calendar-x" aria-hidden="true"></i>
+                        Fin : <strong>{{ !empty($account['event_end_at']) ? (new DateTime($account['event_end_at']))->format('d/m/Y à H\hi') : 'non définie' }}</strong>, non reconductible</span>
+                @endif
             </p>
+        </div>
+    </div>
+
+    <div class="acct-hero__balance">
+        <div>
+            <div class="acct-hero__label">Solde actuel</div>
+            <div class="acct-hero__amount {{ $balance < 0 ? 'is-negative' : '' }}">
+                {!! fmt_amount_smart($balance) !!}<span class="acct-hero__cur">{{ $__cur }}</span>
+            </div>
+        </div>
+        @if ($hasPending)
+            <div class="acct-hero__future" title="Solde après exécution des opérations programmées">
+                <i class="bi bi-clock" aria-hidden="true"></i>
+                <span>À venir</span>
+                <strong class="{{ $futureBalance < 0 ? 'is-negative' : '' }}">{!! fmt_amount_smart($futureBalance) !!} {{ $__cur }}</strong>
+            </div>
         @endif
     </div>
-    <div class="btn-group">
-        <a href="{!! $isModerator && !$isOwner ? '/moderation' : '/dashboard' !!}" class="btn btn-outline btn-sm"><i class="bi bi-arrow-left"></i> Retour</a>
-        <a href="/accounts/{!! (int) $account['id'] !!}/statement" class="btn btn-outline btn-sm" title="Générer un relevé PDF">
-            <i class="bi bi-file-earmark-pdf"></i> Relevé
-        </a>
-        @php $activeRecurring = count(array_filter($recurringTransfers ?? [], fn($r) => ($r['status'] ?? '') === 'active')); @endphp
-        <a href="#recurring-transfers" class="btn btn-outline btn-sm" title="Virements permanents">
-            <i class="bi bi-arrow-repeat"></i> Permanents
-            @if ($activeRecurring > 0)
-                <span style="display:inline-flex;align-items:center;justify-content:center;
-                             background:var(--primary);color:#fff;border-radius:999px;
-                             font-size:0.7em;min-width:1.35em;height:1.35em;padding:0 0.3em;
-                             line-height:1;margin-left:0.25rem;font-style:normal;">{!! $activeRecurring !!}</span>
+
+    @if ($balance < 0)
+        <div class="acct-hero__gauge" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $_ratio }}"
+             aria-label="{{ $_od > 0 ? 'Découvert utilisé' : 'Solde négatif sans découvert autorisé' }}">
+            <div class="acct-hero__gauge-head">
+                <span><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                    {{ $_od > 0 ? 'Découvert utilisé' : 'Solde négatif — aucun découvert autorisé' }}</span>
+                <strong>{{ $_ratio }} %</strong>
+            </div>
+            <div class="overdraft-gauge-track"><div class="overdraft-gauge-fill {{ $_fillClass }}" style="width: {{ $_ratio }}%"></div></div>
+            @if ($_od > 0)
+                <div class="acct-hero__gauge-foot">
+                    <span>{!! fmt_amount_smart(abs($balance)) !!} {{ $__cur }} utilisés</span>
+                    <span>Limite {!! fmt_amount_smart($_od) !!} {{ $__cur }}</span>
+                </div>
             @endif
-        </a>
-        @if (($account['type'] ?? '') === 'pro' && !empty($posPayments))
-        <a href="#pos-payments-section" class="btn btn-outline btn-sm" style="border-color:var(--success,#22c55e);color:var(--success,#22c55e);" title="Encaissements TPE">
-            <i class="bi bi-credit-card-2-front"></i> Encaissements TPE
-            <span style="display:inline-flex;align-items:center;justify-content:center;
-                         background:var(--success,#22c55e);color:#fff;border-radius:999px;
-                         font-size:0.7em;min-width:1.35em;height:1.35em;padding:0 0.3em;
-                         line-height:1;margin-left:0.25rem;font-style:normal;">{!! count(array_filter($posPayments, fn($p) => empty($p['cancelled_at']))) !!}</span>
-        </a>
+        </div>
+    @endif
+
+    <dl class="acct-metrics">
+        <div class="acct-metric">
+            <dt><i class="bi bi-arrow-down-left" aria-hidden="true"></i> Entrées</dt>
+            <dd class="text-success">+{!! fmt_amount_smart($totalIncome) !!}</dd>
+            @if ($hasPending && $totalIncomeFuture > $totalIncome)<small>{!! fmt_amount_smart($totalIncomeFuture) !!} avec l'à-venir</small>@endif
+        </div>
+        <div class="acct-metric">
+            <dt><i class="bi bi-arrow-up-right" aria-hidden="true"></i> Dépenses</dt>
+            <dd class="text-danger">−{!! fmt_amount_smart($totalExpense) !!}</dd>
+            @if ($hasPending && $totalExpenseFuture > $totalExpense)<small>{!! fmt_amount_smart($totalExpenseFuture) !!} avec l'à-venir</small>@endif
+        </div>
+        @if ($_od > 0)
+            <div class="acct-metric">
+                <dt><i class="bi bi-shield-check" aria-hidden="true"></i> Découvert autorisé</dt>
+                <dd>{!! fmt_amount_smart($_od) !!}</dd>
+            </div>
         @endif
-        @if (($account['type'] ?? '') === 'vault')
-        <a href="/accounts/{!! (int) $account['id'] !!}/vault" class="btn btn-sm"
-           style="background:#854d0e;color:#fff;border:none;" title="Opérations de caisse">
-            <i class="bi bi-safe2"></i> Caisse
-        </a>
+        @if ($__showCap)
+            <div class="acct-metric">
+                <dt><i class="bi bi-bar-chart-steps" aria-hidden="true"></i> Plafond d'épargne</dt>
+                <dd>{!! fmt_amount_smart((float) $account['cap']) !!}</dd>
+                <small>{{ (int) min(100, round(max(0, $balance) / (float) $account['cap'] * 100)) }} % atteint</small>
+            </div>
         @endif
-        @if ($isOwner)
-            <a href="/accounts/{!! (int) $account['id'] !!}/edit" class="btn btn-warning btn-sm"><i class="bi bi-pencil"></i> Modifier</a>
+        @if ($accruedInterest !== null)
+            <div class="acct-metric" title="Intérêts calculés au prorata temporis depuis le 1er janvier. Remis à zéro chaque 1er janvier.">
+                <dt><i class="bi bi-graph-up-arrow" aria-hidden="true"></i> Intérêts {{ date('Y') }}</dt>
+                <dd class="text-success">+{!! fmt_amount_smart($accruedInterest) !!}</dd>
+                <small>Taux {{ number_format((float) $account['interest_rate'] * 100, 2, ',', ' ') }} %</small>
+            </div>
+        @endif
+        @if (!empty($account['balance_alert_threshold']))
+            <div class="acct-metric">
+                <dt><i class="bi bi-bell" aria-hidden="true"></i> Seuil d'alerte</dt>
+                <dd>{!! fmt_amount_smart((float) $account['balance_alert_threshold']) !!}</dd>
+            </div>
+        @endif
+    </dl>
+
+    <div class="acct-actions">
+        <a href="/accounts/{{ $__accId }}/statement" class="acct-action" title="Générer un relevé PDF">
+            <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i><span>Relevé</span>
+        </a>
+        <a href="#recurring-transfers" class="acct-action" title="Virements permanents">
+            <i class="bi bi-arrow-repeat" aria-hidden="true"></i><span>Permanents</span>
+            @if ($activeRecurring > 0)<span class="acct-action__count">{{ $activeRecurring }}</span>@endif
+        </a>
+        @if ($__type === 'pro' && !empty($posPayments))
+            <a href="#pos-payments-section" class="acct-action" title="Encaissements TPE">
+                <i class="bi bi-credit-card-2-front" aria-hidden="true"></i><span>Encaissements</span>
+                <span class="acct-action__count">{{ $__posCount }}</span>
+            </a>
+        @endif
+        @if ($__type === 'vault')
+            <a href="/accounts/{{ $__accId }}/vault" class="acct-action" title="Opérations de caisse">
+                <i class="bi bi-safe2" aria-hidden="true"></i><span>Caisse</span>
+            </a>
+        @endif
+        @if ($isOwner || $isGuardian)
+            <a href="/accounts/{{ $__accId }}/edit" class="acct-action">
+                <i class="bi bi-pencil" aria-hidden="true"></i><span>Modifier</span>
+            </a>
         @endif
         @if ($isOwner || $isModerator)
-            <a href="/accounts/{!! (int) $account['id'] !!}/transfer" class="btn btn-outline btn-sm" title="Transférer le compte à un autre utilisateur">
-                <i class="bi bi-person-gear"></i> Transférer
+            <a href="/accounts/{{ $__accId }}/transfer" class="acct-action" title="Transférer le compte à un autre utilisateur">
+                <i class="bi bi-person-gear" aria-hidden="true"></i><span>Transférer</span>
             </a>
         @endif
         @if ($isGuardian)
-            <a href="/accounts/{!! (int) $account['id'] !!}/edit" class="btn btn-warning btn-sm"><i class="bi bi-pencil"></i> Modifier</a>
-            <form method="POST" action="/accounts/{!! (int) $account['id'] !!}/toggle-hidden" style="display:inline">
+            <form method="POST" action="/accounts/{{ $__accId }}/toggle-hidden" class="acct-action-form">
                 @csrf
                 @if (!empty($account['hidden_from_owner']))
-                    <button type="submit" class="btn btn-success btn-sm"
+                    <button type="submit" class="acct-action"
                             onclick="return confirm('Rendre ce compte visible pour {{ addslashes($owner['username'] ?? 'le mineur') }} ?')">
-                        <i class="bi bi-eye"></i> Afficher à l’enfant
+                        <i class="bi bi-eye" aria-hidden="true"></i><span>Afficher à l'enfant</span>
                     </button>
                 @else
-                    <button type="submit" class="btn btn-secondary btn-sm"
+                    <button type="submit" class="acct-action"
                             onclick="return confirm('Masquer ce compte à {{ addslashes($owner['username'] ?? 'le mineur') }} ?\nIl restera propriétaire mais ne pourra plus le consulter.')">
-                        <i class="bi bi-eye-slash"></i> Masquer à l’enfant
+                        <i class="bi bi-eye-slash" aria-hidden="true"></i><span>Masquer à l'enfant</span>
                     </button>
                 @endif
             </form>
         @endif
-        @if ($isModerator)
+    </div>
+</section>
+
+@if ($isModerator)
+    <div class="acct-modbar" role="toolbar" aria-label="Actions de modération">
+        <span class="acct-modbar__title"><i class="bi bi-shield-check" aria-hidden="true"></i> Modération</span>
+        <div class="acct-modbar__actions">
             @if ($isFrozen)
-                <form method="POST" action="/moderation/accounts/{!! (int) $account['id'] !!}/unfreeze" style="display:inline">
+                <form method="POST" action="/moderation/accounts/{{ $__accId }}/unfreeze">
                     @csrf
-                    <button type="submit" class="btn btn-success btn-sm"
-                            onclick="return confirm('Dégeler ce compte ?')">
-                        <i class="bi bi-sun"></i> Dégeler
+                    <button type="submit" class="btn btn-sm btn-outline" onclick="return confirm('Dégeler ce compte ?')">
+                        <i class="bi bi-sun" aria-hidden="true"></i> Dégeler
                     </button>
                 </form>
             @else
-                <button type="button" class="btn btn-freeze btn-sm"
-                        onclick="openFreezeModal({!! (int) $account['id'] !!}, {!! htmlspecialchars(json_encode($account['name']), ENT_QUOTES) !!})">
-                    <i class="bi bi-snow"></i> Geler
+                <button type="button" class="btn btn-sm btn-outline"
+                        onclick="openFreezeModal({{ $__accId }}, {{ json_encode($account['name']) }})">
+                    <i class="bi bi-snow" aria-hidden="true"></i> Geler
                 </button>
             @endif
-            @if ($isDisabled)
-                @if (($account['type'] ?? '') === 'event')
-                    <span class="badge bg-secondary" title="Les comptes événementiels ne peuvent pas être réactivés.">Résiliation définitive</span>
-                @else
-                <form method="POST" action="/moderation/accounts/{!! (int) $account['id'] !!}/enable" style="display:inline">
+
+            @if ($__type !== 'vault')
+                <button type="button" class="btn btn-sm {{ $isOverdraftExceed ? 'btn-danger' : 'btn-outline' }}" onclick="openAgiosModal()">
+                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Prélever agios
+                </button>
+                <a href="/moderation/accounts/{{ $__accId }}/agios" class="btn btn-sm btn-outline"
+                   title="Rapport des épisodes de dépassement de découvert et rejets associés">
+                    <i class="bi bi-graph-down-arrow" aria-hidden="true"></i> Rapport agios
+                </a>
+            @endif
+
+            @if (!empty($account['internal']) && $__type === 'savings' && !empty($account['interest_rate']))
+                <form method="POST" action="/moderation/accounts/{{ $__accId }}/compute-interests">
                     @csrf
-                    <button type="submit" class="btn btn-success btn-sm"
-                            onclick="return confirm('Réactiver ce compte et annuler la résiliation ?')">
-                        <i class="bi bi-arrow-counterclockwise"></i> Réactiver
+                    <button type="submit" class="btn btn-sm btn-outline"
+                            onclick="return confirm('Recalculer et créer une entrée d\'intérêts en attente pour ce compte interne ?')">
+                        <i class="bi bi-graph-up-arrow" aria-hidden="true"></i> Simuler intérêts
                     </button>
                 </form>
+            @endif
+
+            @if ($isDisabled)
+                @if ($__type === 'event')
+                    <span class="badge badge-neutral" title="Les comptes événementiels ne peuvent pas être réactivés.">Résiliation définitive</span>
+                @else
+                    <form method="POST" action="/moderation/accounts/{{ $__accId }}/enable">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-success" onclick="return confirm('Réactiver ce compte et annuler la résiliation ?')">
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Réactiver
+                        </button>
+                    </form>
                 @endif
             @else
-                <form method="POST" action="/moderation/accounts/{!! (int) $account['id'] !!}/disable" style="display:inline">
+                <form method="POST" action="/moderation/accounts/{{ $__accId }}/disable">
                     @csrf
-                    <button type="submit" class="btn btn-danger btn-sm"
+                    <button type="submit" class="btn btn-sm btn-outline-danger"
                             onclick="return confirm('Désactiver ce compte ? Il sera supprimé définitivement en fin de mois.')">
-                        <i class="bi bi-slash-circle"></i> Désactiver
+                        <i class="bi bi-slash-circle" aria-hidden="true"></i> Désactiver
                     </button>
                 </form>
             @endif
-            @if (!empty($account['internal']) && ($account['type'] ?? '') === 'savings' && !empty($account['interest_rate']))
-                <form method="POST" action="/moderation/accounts/{!! (int) $account['id'] !!}/compute-interests" style="display:inline">
-                    @csrf
-                    <button type="submit" class="btn btn-sm"
-                            style="background:#10b981;color:#fff;border:none;"
-                            onclick="return confirm('Recalculer et créer une entrée d\'intérêts en attente pour ce compte interne ?')">
-                        <i class="bi bi-graph-up-arrow"></i> Simuler intérêts
-                    </button>
-                </form>
-            @endif
-            @php
-                $typeAllowsOd     = \App\Repositories\AccountRepository::typeAllowsOverdraft($account['type'] ?? 'standard');
-                $overdraftLimit   = $typeAllowsOd ? -(float)($account['overdraft'] ?? 0) : 0.0;
-                $isOverdraftExceed = $balance < $overdraftLimit;
-            
-@endphp
-            @if (($account['type'] ?? '') !== 'vault')
-            <button type="button" class="btn {!! $isOverdraftExceed ? 'btn-danger' : 'btn-warning' !!} btn-sm"
-                    onclick="openAgiosModal()">
-                <i class="bi bi-exclamation-triangle-fill"></i> Prélever agios
-            </button>
-            <a href="/moderation/accounts/{!! (int) $account['id'] !!}/agios"
-               class="btn btn-outline btn-sm"
-               title="Rapport des épisodes de dépassement de découvert et rejets associés">
-                <i class="bi bi-graph-down-arrow"></i> Rapport agios
-            </a>
-            @endif
-        @endif
+        </div>
     </div>
-</div>
+@endif
 
 @if ($isFrozen)
 <div class="alert alert-frozen" style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
@@ -1354,99 +1434,6 @@ document.addEventListener('DOMContentLoaded', function() {
     <a href="/accounts/{!! (int) $account['id'] !!}/edit" class="btn btn-warning btn-sm" style="white-space:nowrap;">
         <i class="bi bi-pencil"></i> Définir le type
     </a>
-</div>
-@endif
-
-<!-- Statistiques du compte -->
-<div class="stats-grid">
-    <div class="stat-card">
-        <div class="stat-value {!! $balance >= 0 ? 'text-success' : 'text-danger' !!}">
-            {!! fmt_amount_smart($balance) !!}
-        </div>
-        <div class="stat-label">Solde actuel ({{ $account['currency'] }})</div>
-    </div>
-    @if ($hasPending)
-    <div class="stat-card" style="border-left:3px solid var(--warning, #f59e0b);">
-        <div class="stat-value {!! $futureBalance >= 0 ? 'text-success' : 'text-danger' !!}" style="display:flex;align-items:center;gap:0.4rem;">
-            {!! fmt_amount_smart($futureBalance) !!}
-            <i class="bi bi-clock" style="font-size:0.7em;opacity:0.7;"></i>
-        </div>
-        <div class="stat-label">Solde à venir ({{ $account['currency'] }})</div>
-    </div>
-    @endif
-    <div class="stat-card stat-hide-mobile">
-        <div class="stat-value text-success">{!! fmt_amount_smart($totalIncome) !!}</div>
-        <div class="stat-label">Total entrées{!! $hasPending && $totalIncomeFuture > $totalIncome ? ' <span style="font-size:0.75em;opacity:0.7;">(' . fmt_amount_smart($totalIncomeFuture) . ' à venir)</span>' : '' !!}</div>
-    </div>
-    <div class="stat-card stat-hide-mobile">
-        <div class="stat-value text-danger">{!! fmt_amount_smart($totalExpense) !!}</div>
-        <div class="stat-label">Total dépenses{!! $hasPending && $totalExpenseFuture > $totalExpense ? ' <span style="font-size:0.75em;opacity:0.7;">(' . fmt_amount_smart($totalExpenseFuture) . ' à venir)</span>' : '' !!}</div>
-    </div>
-    @if ((float) $account['overdraft'] > 0)
-        <div class="stat-card">
-            <div class="stat-value">{!! fmt_amount_smart((float) $account['overdraft']) !!}</div>
-            <div class="stat-label">Découvert autorisé ({{ $account['currency'] }})</div>
-        </div>
-    @endif
-    @if (\App\Repositories\AccountRepository::typeHasCap($account['type'] ?? '') && (float) ($account['cap'] ?? 0) > 0)
-        <div class="stat-card" style="border-left:3px solid var(--primary)">
-            <div class="stat-value">{!! fmt_amount_smart((float) $account['cap']) !!}</div>
-            <div class="stat-label">Plafond d'épargne ({{ $account['currency'] }})</div>
-        </div>
-    @endif
-    @if ($accruedInterest !== null)
-        <div class="stat-card" style="border-left:3px solid #10b981;" title="Intérêts calculés au prorata temporis depuis le 1er janvier. Remis à zéro chaque 1er janvier.">
-            <div class="stat-value text-success" style="display:flex;align-items:center;gap:0.4rem;">
-                +{!! fmt_amount_smart($accruedInterest) !!}
-                <i class="bi bi-graph-up-arrow" style="font-size:0.7em;opacity:0.7;"></i>
-            </div>
-            <div class="stat-label">
-                Intérêts en cours {!! date('Y') !!} ({{ $account['currency'] }})
-                <span style="font-size:0.7em;opacity:0.65;display:block;">
-                    Taux : {!! number_format((float) $account['interest_rate'] * 100, 2, ',', ' ') !!} % — remis à zéro le 1<sup>er</sup> janv.
-                </span>
-            </div>
-        </div>
-    @endif
-    @if (!empty($account['balance_alert_threshold']))
-        <div class="stat-card" style="border-left:3px solid var(--warning, #f59e0b)">
-            <div class="stat-value" style="font-size:1.1rem;">{!! fmt_amount_smart((float) $account['balance_alert_threshold']) !!}</div>
-            <div class="stat-label"><i class="bi bi-bell-fill"></i> Seuil d'alerte ({{ $account['currency'] }})</div>
-        </div>
-    @endif
-</div>
-
-@php
-    $_od = (float) $account['overdraft'];
-    if ($balance < 0):
-        $_ratio = $_od > 0 ? min(100, round(abs($balance) / $_od * 100)) : 100;
-        $_fillClass = $_ratio >= 100 ? 'overdraft-full' : ($_ratio >= 75 ? 'overdraft-critical' : '');
-@endphp
-<div class="card mb-2" style="border-left: 4px solid var(--danger);">
-    <div class="card-body" style="padding: 1rem 1.25rem;">
-        <div class="overdraft-gauge">
-            <div class="overdraft-gauge-label">
-                <span class="overdraft-icon">
-                    <i class="bi bi-exclamation-triangle-fill"></i>
-                    @if ($_od > 0)
-                        Découvert utilisé
-                    @else
-                        Compte en solde négatif — aucun découvert autorisé
-                    @endif
-                </span>
-                <span>{!! $_ratio !!} %</span>
-            </div>
-            <div class="overdraft-gauge-track">
-                <div class="overdraft-gauge-fill {!! $_fillClass !!}" style="width: {!! $_ratio !!}%"></div>
-            </div>
-            @if ($_od > 0)
-            <div style="display:flex; justify-content:space-between; margin-top:0.3rem; font-size:0.7rem; color: var(--text-muted);">
-                <span>{!! fmt_amount_smart(abs($balance)) !!} {{ $account['currency'] }} utilisés</span>
-                <span>Limite : {!! fmt_amount_smart($_od) !!} {{ $account['currency'] }}</span>
-            </div>
-            @endif
-        </div>
-    </div>
 </div>
 @endif
 

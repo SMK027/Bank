@@ -17,244 +17,160 @@
     <link rel="stylesheet" href="/css/style.css?v={!! filemtime(public_path('css/style.css')) !!}">
 </head>
 <body>
-    <nav class="navbar">
-        <div class="container navbar-container">
-            <a href="{!! is_authenticated() ? '/dashboard' : '/' !!}" class="navbar-brand">🏦 BankApp</a>
+    @php
+        $__path = '/' . ltrim(request()->path(), '/');
+        $__is = function (string ...$prefixes) use ($__path): bool {
+            foreach ($prefixes as $p) {
+                if ($__path === $p || str_starts_with($__path, rtrim($p, '/') . '/')) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        $__badge = fn (int $n): string => $n > 99 ? '99+' : (string) $n;
+    @endphp
+    <header class="tb" role="banner">
+        <div class="container tb-inner">
+            <a href="{{ is_authenticated() ? '/dashboard' : '/' }}" class="tb-brand" aria-label="BankApp — accueil">
+                <span class="tb-brand-mark" aria-hidden="true"><i class="bi bi-bank2"></i></span>
+                <span class="tb-brand-name">BankApp</span>
+            </a>
 
-            <button class="navbar-toggle" id="navToggle" aria-label="Menu" aria-controls="navMenu" aria-expanded="false">
-                <span></span>
-                <span></span>
-                <span></span>
-            </button>
+            @if (is_authenticated())
+                @php
+                    $__unreadMsgs   = (new \App\Repositories\ConversationRepository())->countTotalUnread((int) current_user_id());
+                    $__unreadNotifs = (new \App\Repositories\NotificationRepository())->countUnread((int) current_user_id());
+                    $__pendingPR    = (new \App\Repositories\PaymentRequestRepository())->countPendingForRecipient((int) current_user_id());
+                    $__pendingFR    = (new \App\Repositories\FriendshipRepository())->countPendingReceived((int) current_user_id());
 
-            <div class="navbar-menu" id="navMenu">
-                @if (is_authenticated())
-                    @php
-                        $__convModel    = new \App\Repositories\ConversationRepository();
-                        $__unreadMsgs   = $__convModel->countTotalUnread((int) current_user_id());
-                        $__notifModel   = new \App\Repositories\NotificationRepository();
-                        $__unreadNotifs = $__notifModel->countUnread((int) current_user_id());
-                        $__prModel      = new \App\Repositories\PaymentRequestRepository();
-                        $__pendingPR    = $__prModel->countPendingForRecipient((int) current_user_id());
-                        $__friendModel  = new \App\Repositories\FriendshipRepository();
-                        $__pendingFR    = $__friendModel->countPendingReceived((int) current_user_id());
-                    
-@endphp
+                    // [libellé, icône, [liens : [url, icône, titre, description]]]
+                    $__menus = [
+                        'ops' => ['Opérations', 'bi-grid', array_values(array_filter([
+                            ['/transfers/create', 'bi-arrow-left-right', 'Virement', 'Entre vos comptes ou vers un tiers'],
+                            ['/transfers/recurring', 'bi-arrow-repeat', 'Virements permanents', 'Programmés et récurrents'],
+                            ['/accounts/create', 'bi-plus-circle', 'Nouveau compte', 'Courant, épargne, joint…'],
+                            ['/tickets', 'bi-ticket-perforated', 'Demandes', 'Support et réclamations'],
+                            (is_professional() || is_moderator()) ? ['/pos', 'bi-shop', 'Terminal de paiement', 'Encaisser par carte'] : null,
+                        ]))],
+                        'finance' => ['Finance', 'bi-bar-chart-line', [
+                            ['/budget', 'bi-pie-chart', 'Budgets', 'Suivi mensuel par catégorie'],
+                            ['/loans', 'bi-cash-coin', 'Crédits', 'Vos prêts et échéanciers'],
+                            ['/loans/simulator', 'bi-calculator', 'Simulateur', 'Estimer une mensualité'],
+                            ['/interests', 'bi-graph-up-arrow', 'Intérêts', 'Épargne rémunérée'],
+                        ]],
+                        'pay' => ['Paiements', 'bi-wallet2', [
+                            ['/cards', 'bi-credit-card-2-front', 'Cartes', 'Plafonds, blocage, détails'],
+                            ['/checkbooks', 'bi-journal-check', 'Chéquiers', 'Commandes et chèques émis'],
+                            ['/payment-requests', 'bi-send', 'Demandes d\'argent', 'Envoyées et reçues'],
+                        ]],
+                    ];
+                    $__modGroups = [
+                        'Vue d\'ensemble' => [['/moderation', 'bi-speedometer2', 'Tableau de bord'], ['/moderation/audit-log', 'bi-journal-text', 'Journal d\'audit']],
+                        'Comptes & utilisateurs' => [['/moderation/users', 'bi-people', 'Utilisateurs'], ['/moderation/accounts/create', 'bi-plus-square', 'Créer un compte'], ['/moderation/internal-accounts/create', 'bi-tools', 'Compte interne (test)'], ['/moderation/guardianships', 'bi-person-heart', 'Tutelles']],
+                        'Transactions' => [['/moderation/transfers', 'bi-arrow-left-right', 'Virements'], ['/moderation/direct-debits', 'bi-calendar2-check', 'Prélèvements'], ['/moderation/mandates', 'bi-file-earmark-text', 'Mandats'], ['/moderation/recurring-transfers', 'bi-arrow-repeat', 'Virements récurrents']],
+                        'Crédit, épargne & découvert' => [['/moderation/loans', 'bi-cash-coin', 'Crédits'], ['/moderation/savings-rate', 'bi-piggy-bank', 'Taux d\'épargne'], ['/moderation/overdraft-authorizations', 'bi-shield-plus', 'Dépassements de découvert']],
+                        'Support' => [['/moderation/tickets', 'bi-ticket-perforated', 'Tickets'], ['/moderation/api-clients', 'bi-plug', 'Clients API'], ['/moderation/pos-payments', 'bi-shop', 'Paiements TPE']],
+                        'Configuration' => [['/moderation/features', 'bi-toggles', 'Fonctionnalités'], ['/moderation/events', 'bi-calendar2-week', 'Événements'], ['/moderation/supervisors', 'bi-person-badge', 'Superviseurs']],
+                    ];
+                    $__menuActive = fn (array $items): bool => (bool) array_filter($items, fn ($i) => $__is($i[0]));
+                @endphp
 
-                    <div class="navbar-panel navbar-panel-primary">
-                        <div class="navbar-group navbar-nav-links">
-                            <!-- Tableau de bord -->
-                            <a href="/dashboard" class="navbar-link"><i class="bi bi-speedometer2"></i> <span class="nav-label">Tableau de bord</span></a>
+                <button class="tb-burger" type="button" aria-label="Ouvrir le menu" aria-controls="tbDrawer" aria-expanded="false">
+                    <span></span><span></span><span></span>
+                </button>
 
-                            <span class="navbar-sep" aria-hidden="true"></span>
+                <div class="tb-drawer" id="tbDrawer">
+                    <nav class="tb-nav" aria-label="Navigation principale">
+                        <a href="/dashboard" class="tb-link {{ $__is('/dashboard') ? 'is-active' : '' }}" @if ($__is('/dashboard')) aria-current="page" @endif>
+                            <i class="bi bi-house" aria-hidden="true"></i><span>Accueil</span>
+                        </a>
 
-                            <!-- Dropdown : Opérations -->
-                            <div class="navbar-dropdown" id="opsDropdown">
-                                <button class="navbar-dropdown-toggle" aria-expanded="false" aria-haspopup="true" aria-controls="opsMenu">
-                                    <i class="bi bi-grid"></i>
-                                    <span class="nav-label">Opérations</span>
-                                    <i class="bi bi-chevron-down navbar-dropdown-chevron"></i>
+                        @foreach ($__menus as $__key => [$__label, $__icon, $__items])
+                            <div class="tb-dd {{ $__menuActive($__items) ? 'is-active' : '' }}">
+                                <button type="button" class="tb-dd-toggle" aria-expanded="false" aria-haspopup="true" aria-controls="tbMenu-{{ $__key }}">
+                                    <i class="bi {{ $__icon }}" aria-hidden="true"></i><span>{{ $__label }}</span>
+                                    <i class="bi bi-chevron-down tb-chevron" aria-hidden="true"></i>
                                 </button>
-                                <div class="navbar-dropdown-menu" id="opsMenu" role="menu">
-                                    <a href="/accounts/create" class="navbar-dropdown-item" role="menuitem">
-                                        <i class="bi bi-plus-circle"></i> Nouveau compte
-                                    </a>
-                                    <a href="/transfers/create" class="navbar-dropdown-item" role="menuitem">
-                                        <i class="bi bi-arrow-left-right"></i> Virement
-                                    </a>
-                                    <a href="/tickets" class="navbar-dropdown-item" role="menuitem">
-                                        <i class="bi bi-ticket-perforated"></i> Demandes
-                                    </a>
-                                    @if (is_professional() || is_moderator())
-                                    <a href="/pos" class="navbar-dropdown-item" role="menuitem">
-                                        <i class="bi bi-shop"></i> TPE
-                                    </a>
-                                    @endif
+                                <div class="tb-dd-panel" id="tbMenu-{{ $__key }}">
+                                    @foreach ($__items as [$__url, $__ico, $__title, $__desc])
+                                        <a href="{{ $__url }}" class="tb-dd-item {{ $__is($__url) ? 'is-active' : '' }}">
+                                            <span class="tb-dd-icon" aria-hidden="true"><i class="bi {{ $__ico }}"></i></span>
+                                            <span class="tb-dd-text"><strong>{{ $__title }}</strong><small>{{ $__desc }}</small></span>
+                                        </a>
+                                    @endforeach
                                 </div>
                             </div>
+                        @endforeach
 
-                            <!-- Dropdown : Finance -->
-                            <div class="navbar-dropdown" id="financeDropdown">
-                                <button class="navbar-dropdown-toggle" aria-expanded="false" aria-haspopup="true" aria-controls="financeMenu">
-                                    <i class="bi bi-bar-chart-line"></i>
-                                    <span class="nav-label">Finance</span>
-                                    <i class="bi bi-chevron-down navbar-dropdown-chevron"></i>
+                        @if (is_moderator())
+                            <div class="tb-dd tb-dd--mod {{ $__is('/moderation') ? 'is-active' : '' }}">
+                                <button type="button" class="tb-dd-toggle" aria-expanded="false" aria-haspopup="true" aria-controls="tbMenu-mod">
+                                    <i class="bi bi-shield-check" aria-hidden="true"></i><span>Modération</span>
+                                    <i class="bi bi-chevron-down tb-chevron" aria-hidden="true"></i>
                                 </button>
-                                <div class="navbar-dropdown-menu" id="financeMenu" role="menu">
-                                    <a href="/loans/simulator" class="navbar-dropdown-item" role="menuitem">
-                                        <i class="bi bi-calculator-fill"></i> Simulateur
-                                    </a>
-                                    <a href="/loans" class="navbar-dropdown-item" role="menuitem">
-                                        <i class="bi bi-cash-coin"></i> Crédits
-                                    </a>
-                                    <a href="/budget" class="navbar-dropdown-item" role="menuitem">
-                                        <i class="bi bi-pie-chart-fill"></i> Budgets
-                                    </a>
+                                <div class="tb-dd-panel tb-mega" id="tbMenu-mod">
+                                    @foreach ($__modGroups as $__group => $__links)
+                                        <div class="tb-mega-group">
+                                            <div class="tb-mega-title">{{ $__group }}</div>
+                                            @foreach ($__links as [$__url, $__ico, $__title])
+                                                <a href="{{ $__url }}" class="tb-mega-item {{ $__path === $__url ? 'is-active' : '' }}">
+                                                    <i class="bi {{ $__ico }}" aria-hidden="true"></i>{{ $__title }}
+                                                </a>
+                                            @endforeach
+                                        </div>
+                                    @endforeach
                                 </div>
                             </div>
+                        @endif
+                    </nav>
 
-                            <span class="navbar-sep" aria-hidden="true"></span>
+                    <div class="tb-actions">
+                        @foreach ([
+                            ['/friends', 'bi-people', 'Amis', $__pendingFR],
+                            ['/payment-requests', 'bi-send', 'Demandes d\'argent', $__pendingPR],
+                            ['/messages', 'bi-envelope', 'Messagerie', $__unreadMsgs],
+                            ['/notifications', 'bi-bell', 'Notifications', $__unreadNotifs],
+                        ] as [$__url, $__ico, $__title, $__count])
+                            <a href="{{ $__url }}" class="tb-icon {{ $__is($__url) ? 'is-active' : '' }}" title="{{ $__title }}"
+                               aria-label="{{ $__title }}{{ $__count > 0 ? ' (' . $__count . ' en attente)' : '' }}">
+                                <i class="bi {{ $__ico }}{{ $__count > 0 ? '-fill' : '' }}" aria-hidden="true"></i>
+                                <span class="tb-icon-label">{{ $__title }}</span>
+                                @if ($__count > 0)<span class="tb-badge">{{ $__badge($__count) }}</span>@endif
+                            </a>
+                        @endforeach
 
-                            <!-- Dropdown : Paiements -->
-                            <div class="navbar-dropdown" id="payDropdown">
-                                <button class="navbar-dropdown-toggle" aria-expanded="false" aria-haspopup="true" aria-controls="payMenu">
-                                    <i class="bi bi-wallet2"></i>
-                                    <span class="nav-label">Paiements</span>
-                                    <i class="bi bi-chevron-down navbar-dropdown-chevron"></i>
-                                </button>
-                                <div class="navbar-dropdown-menu" id="payMenu" role="menu">
-                                    <a href="/cards" class="navbar-dropdown-item" role="menuitem">
-                                        <i class="bi bi-credit-card-2-front"></i> Cartes
-                                    </a>
-                                    <a href="/checkbooks" class="navbar-dropdown-item" role="menuitem">
-                                        <i class="bi bi-journal-check"></i> Chéquiers
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    @if (is_moderator())
-                    <!-- Section modération — hors du conteneur scrollable pour permettre l'overflow du dropdown -->
-                    <div class="navbar-mod-section">
-                        <div class="navbar-sep"></div>
-                        <div class="navbar-dropdown navbar-mod-dropdown" id="modDropdown">
-                            <button class="navbar-dropdown-toggle navbar-mod-toggle" id="modToggle" aria-expanded="false" aria-haspopup="true" aria-controls="modMenu">
-                                <i class="bi bi-shield-check"></i>
-                                <span class="nav-label">Modération</span>
-                                <i class="bi bi-chevron-down navbar-mod-chevron"></i>
+                        <div class="tb-dd tb-dd--user">
+                            <button type="button" class="tb-dd-toggle tb-user" aria-expanded="false" aria-haspopup="true" aria-controls="tbMenu-user">
+                                <span class="tb-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr(current_username(), 0, 1)) }}</span>
+                                <span class="tb-user-name">{{ current_username() }}</span>
+                                <i class="bi bi-chevron-down tb-chevron" aria-hidden="true"></i>
                             </button>
-                            <div class="navbar-mod-menu" id="modMenu" role="menu">
-                                <div class="navbar-mod-menu-header">Modération</div>
-
-                                <div class="navbar-mod-group-label">Vue d'ensemble</div>
-                                <a href="/moderation" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-speedometer2"></i> Tableau de bord
+                            <div class="tb-dd-panel tb-dd-panel--right" id="tbMenu-user">
+                                <div class="tb-user-head">
+                                    <strong>{{ current_username() }}</strong>
+                                    <small>{{ is_moderator() ? 'Modérateur' : 'Client' }}</small>
+                                </div>
+                                <a href="/profile" class="tb-dd-item {{ $__is('/profile') ? 'is-active' : '' }}">
+                                    <span class="tb-dd-icon" aria-hidden="true"><i class="bi bi-person"></i></span>
+                                    <span class="tb-dd-text"><strong>Mon profil</strong><small>Mot de passe, PIN, QR code</small></span>
                                 </a>
-                                <a href="/moderation/audit-log" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-journal-text"></i> Journal d'audit
-                                </a>
-
-                                <div class="navbar-mod-sep"></div>
-                                <div class="navbar-mod-group-label">Comptes &amp; Utilisateurs</div>
-                                <a href="/moderation/users" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-people"></i> Utilisateurs
-                                </a>
-                                <a href="/moderation/accounts/create" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-plus-square"></i> Créer un compte
-                                </a>
-                                <a href="/moderation/internal-accounts/create" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-tools"></i> Compte interne (test)
-                                </a>
-                                <a href="/moderation/guardianships" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-person-heart"></i> Tutelles
-                                </a>
-
-                                <div class="navbar-mod-sep"></div>
-                                <div class="navbar-mod-group-label">Transactions</div>
-                                <a href="/moderation/transfers" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-arrow-left-right"></i> Virements
-                                </a>
-                                <a href="/moderation/direct-debits" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-calendar2-check"></i> Prélèvements
-                                </a>
-                                <a href="/moderation/mandates" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-file-earmark-text"></i> Mandats
-                                </a>
-                                <a href="/moderation/recurring-transfers" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-arrow-repeat"></i> Virements récurrents
-                                </a>
-
-                                <div class="navbar-mod-sep"></div>
-                                <div class="navbar-mod-group-label">Crédit &amp; Épargne</div>
-                                <a href="/moderation/loans" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-cash-coin"></i> Crédits
-                                </a>
-                                <a href="/moderation/savings-rate" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-piggy-bank"></i> Taux d'épargne
-                                </a>
-
-                                <div class="navbar-mod-sep"></div>
-                                <div class="navbar-mod-group-label">Support</div>
-                                <a href="/moderation/tickets" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-ticket-perforated"></i> Tickets
-                                </a>
-                                <a href="/moderation/api-clients" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-plug"></i> Clients API
-                                </a>
-                                <a href="/moderation/pos-payments" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-shop"></i> Paiements TPE
-                                </a>
-
-                                <div class="navbar-mod-sep"></div>
-                                <div class="navbar-mod-group-label">Découvert</div>
-                                <a href="/moderation/overdraft-authorizations" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-shield-plus"></i> Autorisations de dépassement
-                                </a>
-
-                                <div class="navbar-mod-sep"></div>
-                                <div class="navbar-mod-group-label">Configuration</div>
-                                <a href="/moderation/features" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-toggles"></i> Fonctionnalités
-                                </a>
-                                <a href="/moderation/events" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-calendar2-week"></i> Événements
-                                </a>
-                                <a href="/moderation/supervisors" class="navbar-mod-item" role="menuitem">
-                                    <i class="bi bi-person-badge"></i> Superviseurs
+                                <a href="/logout" class="tb-dd-item tb-dd-item--danger">
+                                    <span class="tb-dd-icon" aria-hidden="true"><i class="bi bi-box-arrow-right"></i></span>
+                                    <span class="tb-dd-text"><strong>Déconnexion</strong></span>
                                 </a>
                             </div>
                         </div>
                     </div>
-                    @endif
-
-                    <div class="navbar-panel navbar-panel-secondary">
-                        <!-- Icônes rapides (messagerie + notifications) -->
-                        <div class="navbar-group navbar-quick-icons">
-                            <a href="/friends" class="navbar-icon-link" title="Amis">
-                                <i class="bi bi-people{!! $__pendingFR > 0 ? '-fill' : '' !!}"></i>
-                                @if ($__pendingFR > 0)
-                                    <span class="notif-badge">{!! $__pendingFR > 99 ? '99+' : $__pendingFR !!}</span>
-                                @endif
-                            </a>
-                            <a href="/payment-requests" class="navbar-icon-link" title="Demandes d'argent">
-                                <i class="bi bi-send{!! $__pendingPR > 0 ? '-fill' : '' !!}"></i>
-                                @if ($__pendingPR > 0)
-                                    <span class="notif-badge">{!! $__pendingPR > 99 ? '99+' : $__pendingPR !!}</span>
-                                @endif
-                            </a>
-                            <a href="/messages" class="navbar-icon-link" title="Messagerie">
-                                <i class="bi bi-envelope{!! $__unreadMsgs > 0 ? '-fill' : '' !!}"></i>
-                                @if ($__unreadMsgs > 0)
-                                    <span class="notif-badge">{!! $__unreadMsgs > 99 ? '99+' : $__unreadMsgs !!}</span>
-                                @endif
-                            </a>
-                            <a href="/notifications" class="navbar-icon-link" title="Notifications">
-                                <i class="bi bi-bell{!! $__unreadNotifs > 0 ? '-fill' : '' !!}"></i>
-                                @if ($__unreadNotifs > 0)
-                                    <span class="notif-badge">{!! $__unreadNotifs > 99 ? '99+' : $__unreadNotifs !!}</span>
-                                @endif
-                            </a>
-                        </div>
-
-                        <!-- Utilisateur -->
-                        <div class="navbar-group navbar-user">
-                            <a href="/profile" class="navbar-link navbar-profile-link">
-                                <span class="navbar-avatar navbar-avatar-placeholder">{!! strtoupper(substr(current_username(), 0, 1)) !!}</span>
-                                <span class="nav-label">{{ current_username() }}</span>
-                            </a>
-                            <a href="/logout" class="btn btn-sm btn-outline">Déconnexion</a>
-                        </div>
-                    </div>
-                @else
-                    <div class="navbar-panel navbar-panel-secondary navbar-panel-guest">
-                        <a href="/login" class="navbar-link">Connexion</a>
-                        <a href="/register" class="btn btn-sm btn-primary">Inscription</a>
-                    </div>
-                @endif
-            </div>
+                </div>
+                <div class="tb-backdrop" aria-hidden="true"></div>
+            @else
+                <div class="tb-guest">
+                    <a href="/login" class="tb-link">Connexion</a>
+                    <a href="/register" class="btn btn-sm btn-primary">Inscription</a>
+                </div>
+            @endif
         </div>
-    </nav>
+    </header>
 
     <main class="main-content">
         <div class="container">
@@ -284,31 +200,23 @@
     </main>
 
     @if (is_authenticated())
-    <!-- Barre de navigation inférieure (visible uniquement sur mobile ≤ 768px) -->
-    <nav class="bottom-nav" aria-label="Navigation principale mobile">
-        <a href="/dashboard" class="bottom-nav-item {!! str_starts_with(request()->getRequestUri(), '/dashboard') ? 'active' : '' !!}">
-            <i class="bi bi-speedometer2"></i>
-            <span>Tableau de bord</span>
-        </a>
-        <a href="/accounts/create" class="bottom-nav-item {!! str_starts_with(request()->getRequestUri(), '/accounts/create') ? 'active' : '' !!}">
-            <i class="bi bi-plus-circle"></i>
-            <span>Compte</span>
-        </a>
-        <a href="/transfers/create" class="bottom-nav-item {!! str_starts_with(request()->getRequestUri(), '/transfers') ? 'active' : '' !!}">
-            <i class="bi bi-arrow-left-right"></i>
-            <span>Virement</span>
-        </a>
-        <a href="/notifications" class="bottom-nav-item {!! str_starts_with(request()->getRequestUri(), '/notifications') ? 'active' : '' !!}" style="position:relative;">
-            <i class="bi bi-bell{!! $__unreadNotifs > 0 ? '-fill' : '' !!}"></i>
-            @if ($__unreadNotifs > 0)
-                <span class="notif-badge">{!! $__unreadNotifs > 99 ? '99+' : $__unreadNotifs !!}</span>
-            @endif
-            <span>Alertes</span>
-        </a>
-        <a href="/profile" class="bottom-nav-item {!! str_starts_with(request()->getRequestUri(), '/profile') ? 'active' : '' !!}">
-            <i class="bi bi-person-circle"></i>
-            <span>Profil</span>
-        </a>
+    <!-- Barre de navigation inférieure (mobile ≤ 768px) -->
+    <nav class="bn" aria-label="Navigation principale mobile">
+        @foreach ([
+            ['/dashboard', 'bi-house', 'Accueil', $__is('/dashboard'), 0],
+            ['/cards', 'bi-credit-card-2-front', 'Cartes', $__is('/cards'), 0],
+            ['/transfers/create', 'bi-arrow-left-right', 'Virement', $__is('/transfers'), 0],
+            ['/notifications', 'bi-bell', 'Alertes', $__is('/notifications'), $__unreadNotifs],
+            ['/profile', 'bi-person', 'Profil', $__is('/profile'), 0],
+        ] as [$__url, $__ico, $__label, $__active, $__count])
+            <a href="{{ $__url }}" class="bn-item {{ $__active ? 'is-active' : '' }} {{ $__url === '/transfers/create' ? 'bn-item--main' : '' }}"
+               @if ($__active) aria-current="page" @endif>
+                <span class="bn-icon"><i class="bi {{ $__ico }}{{ ($__active || $__count > 0) && !str_contains($__ico, 'arrow') ? '-fill' : '' }}" aria-hidden="true"></i>
+                    @if ($__count > 0)<span class="tb-badge">{{ $__badge($__count) }}</span>@endif
+                </span>
+                <span class="bn-label">{{ $__label }}</span>
+            </a>
+        @endforeach
     </nav>
     @endif
 
