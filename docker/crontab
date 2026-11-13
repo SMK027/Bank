@@ -1,23 +1,11 @@
 # Cron jobs — BankApp
-# SHELL=bash requis pour que `. /etc/cron.env` fonctionne correctement.
+# Un seul point d'entrée : le planificateur Laravel (voir routes/console.php)
+# déclenche chaque tâche à son horaire (opérations programmées, intérêts,
+# clôtures, échéances de crédit, plafonds de cartes) et journalise dans data/*.log.
+#
 # /etc/cron.env est généré au démarrage du container par docker-entrypoint.sh
-# et contient les variables d'environnement Docker (DB_HOST, DB_PASSWORD, etc.)
-# que le daemon cron n'hérite pas nativement dans les images Docker minimales.
+# et contient les variables d'environnement Docker, que cron n'hérite pas.
 SHELL=/bin/bash
 PATH=/usr/local/bin:/usr/bin:/bin
 
-# Exécution des transactions programmées échues – toutes les minutes
-* * * * * www-data . /etc/cron.env; /usr/local/bin/php /var/www/html/database/process_scheduled.php >> /var/www/html/data/scheduled-cron.log 2>&1
-
-# Calcul des intérêts annuels sur les comptes épargne – 1er janvier à minuit
-0 0 1 1 * www-data . /etc/cron.env; /usr/local/bin/php /var/www/html/database/process_interests.php >> /var/www/html/data/interests-cron.log 2>&1
-
-# Clôture des comptes désactivés (suppression définitive en fin de mois) – tous les jours à 02h00
-0 2 * * * www-data . /etc/cron.env; /usr/local/bin/php /var/www/html/database/process_account_closures.php >> /var/www/html/data/closures-cron.log 2>&1
-
-# Prélèvement des échéances de crédits échues – tous les jours à 06h00
-0 6 * * * www-data . /etc/cron.env; /usr/local/bin/php /var/www/html/database/process_loan_installments.php >> /var/www/html/data/loans-cron.log 2>&1
-
-# Remise à zéro du plafond mensuel des cartes à débit immédiat – 1er du mois à 00h05
-5 0 1 * * www-data . /etc/cron.env; /usr/local/bin/php /var/www/html/database/process_card_resets.php >> /var/www/html/data/card-resets-cron.log 2>&1
-
+* * * * * www-data . /etc/cron.env; cd /var/www/html && /usr/local/bin/php artisan schedule:run >> /var/www/html/data/schedule.log 2>&1

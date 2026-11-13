@@ -1,4 +1,4 @@
-FROM php:8.2-apache
+FROM php:8.4-apache
 
 # Dépendances système
 RUN apt-get update && apt-get install -y \
@@ -38,22 +38,23 @@ WORKDIR /var/www/html
 # Copier les fichiers de l'application
 COPY . .
 
-# Installer les dépendances PHP
-RUN composer install --no-dev --optimize-autoloader 2>/dev/null || true
+# Installer les dépendances PHP (sans les scripts : artisan a besoin de l'environnement d'exécution)
+RUN composer install --no-dev --optimize-autoloader --no-interaction --no-scripts \
+    && composer dump-autoload --optimize --no-scripts \
+    && rm -f bootstrap/cache/*.php \
+    && php artisan package:discover --ansi
 
-# Créer le dossier data
-RUN mkdir -p data && chown -R www-data:www-data data && chmod -R 777 data
-
-# Permissions
-RUN chown -R www-data:www-data /var/www/html \
+# Dossiers en écriture : journaux métier (data/), stockage et caches Laravel
+RUN mkdir -p data storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && chown -R www-data:www-data /var/www/html \
     && chmod -R 755 /var/www/html \
-    && chmod -R 777 /var/www/html/data
+    && chmod -R 775 data storage bootstrap/cache
 
 # Script d'entrée pour corriger les permissions des volumes
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
-# Cron : transactions programmées
+# Cron : planificateur Laravel (php artisan schedule:run chaque minute)
 COPY docker/crontab /etc/cron.d/bankapp
 RUN chmod 0644 /etc/cron.d/bankapp
 

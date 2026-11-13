@@ -15,7 +15,11 @@ services:
     environment:
       - APP_URL=http://localhost:8083
       - APP_DEBUG=true
-      - APP_KEY=${APP_KEY:-changez_cette_cle_en_production}
+      - APP_ENV=local
+      # Clés de développement uniquement — ne jamais réutiliser en production.
+      - APP_KEY=${APP_KEY:-base64:ZGV2LW9ubHkta2V5LWJhbmthcHAtbG9jYWwtMDAwMDA=}
+      - JWT_SECRET=${JWT_SECRET:-dev-only-jwt-secret-bankapp-local-000000}
+      - DB_CONNECTION=mariadb
       - DB_HOST=db
       - DB_PORT=3306
       - DB_DATABASE=${DB_DATABASE:-bankapp}
@@ -23,9 +27,8 @@ services:
       - DB_PASSWORD=${DB_PASSWORD:-bankapp_secret}
       - MAIL_HOST=mailpit
       - MAIL_PORT=1025
-      - MAIL_FROM=noreply@bankapp.local
+      - MAIL_FROM_ADDRESS=noreply@bankapp.local
       - MAIL_FROM_NAME=BankApp
-      - MAIL_ENCRYPTION=
       - MAIL_USERNAME=
       - MAIL_PASSWORD=
     restart: unless-stopped

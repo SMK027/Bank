@@ -12,3 +12,11 @@ tests/
 .idea/
 .vscode/
 prompt.md
+/vendor
+/vendor.root-owned
+/legacy
+storage/logs/*
+storage/framework/views/*
+storage/framework/sessions/*
+storage/framework/cache/*
+bootstrap/cache/*.php

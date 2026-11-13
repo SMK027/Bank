@@ -7,13 +7,13 @@ set -e
 # minimales — on génère un fichier source explicite pour chaque job cron.
 #
 # /etc/environment : conservé pour compatibilité (remplacé à chaque démarrage)
-printenv | grep -E '^(APP_|DB_|MAIL_)' > /etc/environment
+printenv | grep -E '^(APP_|DB_|MAIL_|JWT_|SESSION_|CACHE_|LOG_|QUEUE_)' > /etc/environment
 
 # /etc/cron.env : sourceé explicitement par chaque job cron (format bash export)
 {
     while IFS= read -r var; do
         printf 'export %s=%q\n' "${var%%=*}" "${var#*=}"
-    done < <(printenv | grep -E '^(APP_|DB_|MAIL_)')
+    done < <(printenv | grep -E '^(APP_|DB_|MAIL_|JWT_|SESSION_|CACHE_|LOG_|QUEUE_)')
 } > /etc/cron.env
 chmod 644 /etc/cron.env
 
@@ -34,10 +34,37 @@ until mysql -h"${DB_HOST:-db}" -P"${DB_PORT:-3306}" \
 done
 echo "MariaDB prêt."
 
-# ── Appliquer les migrations ───────────────────────────────────────────────
-php /var/www/html/database/migrate.php
+# ── Clé applicative ───────────────────────────────────────────────────────
+case "${APP_KEY:-}" in
+    base64:*) ;;
+    *)
+        echo "ERREUR : APP_KEY doit être une clé Laravel (base64:…)." >&2
+        echo "Générez-en une avec : docker compose run --rm app php artisan key:generate --show" >&2
+        echo "(L'ancienne valeur d'APP_KEY doit être reportée dans JWT_SECRET.)" >&2
+        exit 1
+        ;;
+esac
 
-# ── Démarrer le daemon cron (transactions programmées) ────────────────────
+cd /var/www/html
+
+# ── Droits d'écriture (volumes montés en développement) ───────────────────
+mkdir -p data storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
+chown -R www-data:www-data data storage bootstrap/cache
+
+# ── Base de données ───────────────────────────────────────────────────────
+# Rattache une base issue de l'ancienne application (sans effet sinon),
+# puis applique les migrations Laravel (schéma complet sur une base vide).
+su -s /bin/bash www-data -c "php artisan bank:adopt-legacy-schema"
+su -s /bin/bash www-data -c "php artisan migrate --force"
+
+# ── Caches de production ──────────────────────────────────────────────────
+if [ "${APP_ENV:-production}" = "production" ]; then
+    su -s /bin/bash www-data -c "php artisan optimize"
+else
+    su -s /bin/bash www-data -c "php artisan optimize:clear" >/dev/null
+fi
+
+# ── Démarrer le daemon cron (planificateur Laravel) ───────────────────────
 cron
 
 exec apache2-foreground

@@ -23,8 +23,10 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
-        <env name="DB_CONNECTION" value="sqlite"/>
-        <env name="DB_DATABASE" value=":memory:"/>
+        <env name="DB_CONNECTION" value="mariadb" force="true"/>
+        <!-- Base dédiée aux tests (vidée par RefreshDatabase). Hôte/port : DB_HOST / DB_PORT. -->
+        <env name="DB_DATABASE" value="bankapp_test" force="true"/>
+        <env name="JWT_SECRET" value="test_secret_key_for_jwt_at_least_32_characters_long"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
