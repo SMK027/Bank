@@ -4,29 +4,29 @@ Audit réalisé le 16 mai 2026. Liste des axes d'amélioration classés par prio
 
 ## 🔴 Critique (à traiter en priorité)
 
-1. **`APP_KEY` par défaut non sécurisée** — `app/Core/JWT.php` tombe sur `'default_insecure_key'` si la variable d'environnement n'est pas définie. Ajouter un *fail-fast* au démarrage si `APP_KEY` est absent ou de longueur insuffisante (< 32 caractères).
-2. **En-têtes de sécurité HTTP absents** — Aucun CSP, HSTS, X-Frame-Options, X-Content-Type-Options. À ajouter dans `public/index.php` ou `docker/nginx.conf`.
-3. **Cookie de session `secure=false`** — `app/Core/Session.php` : forcer `secure=true` en production via `APP_ENV`/`HTTPS`.
-4. **README désynchronisé** — `README.md` parle de stockage JSON alors que tout passe par MariaDB avec 52 migrations. À réécrire.
-5. **Requêtes N+1 sur le tableau de bord** — `app/Controllers/DashboardController.php` appelle `getBalance()` + `getFutureBalance()` dans une boucle. Idem dans `CardController` et `AccountController`. Créer des méthodes batch.
+1. ~~**`APP_KEY` par défaut non sécurisée**~~ ✅ *Migration Laravel : `APP_KEY` (base64, vérifiée par l'entrypoint) et `JWT_SECRET` (≥ 32 caractères, fail-fast dans `App\Support\Jwt`) sont distinctes.*
+2. ~~**En-têtes de sécurité HTTP absents**~~ ✅ *Middleware `App\Http\Middleware\SecurityHeaders`.*
+3. ~~**Cookie de session `secure=false`**~~ ✅ *`SESSION_SECURE_COOKIE=true` dans `docker-compose.yml`.*
+4. ~~**README désynchronisé**~~ ✅ *Réécrit lors de la migration Laravel.*
+5. **Requêtes N+1 sur le tableau de bord** — `app/Http/Controllers/DashboardController.php` appelle `getBalance()` + `getFutureBalance()` dans une boucle. Idem dans `CardController` et `AccountController`. Créer des méthodes batch.
 
 ## 🟠 Important (avant prod / v1)
 
 6. **Indexes DB manquants** sur les colonnes utilisées dans les filtres WHERE des tâches cron et du calcul de solde à venir (`transactions.scheduled_at`, `transfers(status, scheduled_at)`, `recurring_transfers(status, next_execution_at)`). ✅ *Traité dans la migration `053_add_missing_indexes.sql`.*
-7. **Pas de DI Container** — duplication marquée entre `ModerationController` et `ModerationLoanController` (~40 lignes identiques). Introduire un container minimal ou PHP-DI.
-8. **Middleware route-level** — actuellement chaque controller appelle manuellement `requireAuth`. Ajouter un système de middleware déclaratif dans `app/Core/Router.php`.
-9. **Tests insuffisants** (~15–20 % de couverture, 19 tests unitaires). Manquent les controllers critiques : `AuthController`, `AccountController`, `TransferController`, `LoanController`, `ModerationController`.
+7. **Duplication entre contrôleurs** — `ModerationController` et `ModerationLoanController` (~40 lignes identiques). Le conteneur de Laravel est désormais disponible pour injecter les dépôts.
+8. ~~**Middleware route-level**~~ ✅ *Middlewares `bank.auth` et `moderator` déclarés dans `routes/web.php`.*
+9. **Tests insuffisants** — 46 tests (unitaires + fonctionnels sur MariaDB) après la migration, couverture encore partielle. Manquent les controllers critiques : `AuthController`, `AccountController`, `TransferController`, `LoanController`, `ModerationController`.
 10. **Logging d'erreurs absent** — seul l'audit fonctionnel est loggé. Ajouter un handler global d'exceptions vers fichier/syslog.
 11. **CI/CD absente** — pas de `.github/workflows/`. Ajouter un pipeline GitHub Actions (PHPUnit + PHPStan + composer audit).
-12. **Permissions Docker trop larges** — `Dockerfile` fait `chmod -R 777 data`. À restreindre à 755/775 avec `chown www-data`.
+12. ~~**Permissions Docker trop larges**~~ ✅ *775 + `chown www-data` sur `data/`, `storage/`, `bootstrap/cache/`.*
 
 ## 🟡 Évolutions souhaitables
 
 13. **Internationalisation** — tous les textes sont en français hardcodé. Mettre en place un helper `t()` + dictionnaires.
 14. **Accessibilité WCAG** — ARIA labels partiels, peu de balises sémantiques (`<section>`, `<article>`), styles de focus à vérifier.
 15. **Cache** (APCu / Redis) sur les soldes et taux de change.
-16. **Documentation API** — OpenAPI/Swagger pour les contrôleurs `app/Controllers/Api/`.
-17. **Outils qualité** — PHPStan niveau 6+, PHP_CodeSniffer (PSR-12), `composer audit` en CI.
+16. **Documentation API** — OpenAPI/Swagger pour les contrôleurs `app/Http/Controllers/Api/`.
+17. **Outils qualité** — Larastan est en place au niveau 2 : monter au niveau 6+, PHP_CodeSniffer (PSR-12), `composer audit` en CI.
 18. **Monitoring** — Sentry ou équivalent pour les erreurs en prod.
 19. **Builds Docker multiarch** (`linux/amd64,linux/arm64`).
 

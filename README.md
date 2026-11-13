@@ -1,6 +1,6 @@
-# 🏦 BankApp — Simulation bancaire en PHP
+# 🏦 BankApp — Simulation bancaire (Laravel)
 
-Application de simulation bancaire complète développée en PHP 8.2 avec une architecture MVC, MariaDB et Docker.
+Application de simulation bancaire complète développée avec Laravel 13 (PHP 8.4), MariaDB et Docker.
 
 ## Fonctionnalités
 
@@ -19,92 +19,103 @@ Application de simulation bancaire complète développée en PHP 8.2 avec une ar
 
 ## Stack technique
 
-| Composant            | Technologie                                                   |
-|----------------------|---------------------------------------------------------------|
-| Backend              | PHP 8.2, architecture MVC orientée objet                      |
-| Base de données      | MariaDB 11 / MySQL 8 — schéma versionné (52 migrations SQL)   |
-| Frontend             | HTML5, CSS3 responsive (mobile-first), JavaScript vanilla     |
-| Serveur HTTP         | Apache + mod_rewrite (dev) / Nginx derrière Traefik (prod)    |
-| Conteneurisation     | Docker / Docker Compose                                       |
-| Tâches planifiées    | Cron (intérêts, échéances, transactions programmées)          |
-| Tests                | PHPUnit 9.6 (SQLite in-memory pour les tests)                 |
-| Librairies tierces   | mPDF, PHPMailer, chillerlan/php-qrcode                        |
+| Composant            | Technologie                                                          |
+|----------------------|----------------------------------------------------------------------|
+| Backend              | Laravel 13 (PHP ≥ 8.3), Blade                                        |
+| Base de données      | MariaDB 11 / MySQL 8 — migrations Laravel + dump de schéma           |
+| Frontend             | HTML5, CSS3 responsive (mobile-first), JavaScript vanilla            |
+| Serveur HTTP         | Apache + mod_rewrite, derrière Traefik en production                 |
+| Conteneurisation     | Docker / Docker Compose                                              |
+| Tâches planifiées    | Planificateur Laravel (`schedule:run` lancé par cron chaque minute)  |
+| Tests                | PHPUnit 12 sur MariaDB, Larastan (niveau 2)                          |
+| Librairies tierces   | mPDF, chillerlan/php-qrcode                                          |
 
 ## Installation avec Docker (recommandé)
 
 ```bash
 cp .env.example .env
-# Générer une clé APP_KEY robuste (≥ 32 caractères) :
-sed -i "s/^APP_KEY=.*/APP_KEY=$(openssl rand -hex 32)/" .env
-
-# Démarrer en mode développement (avec MariaDB et Mailpit) :
-docker compose -f docker-compose.dev.yml up --build
+# Développement : des clés de dev sont fournies par docker-compose.dev.yml.
+docker compose -f docker-compose.dev.yml up -d --build
+docker compose -f docker-compose.dev.yml exec app php artisan db:seed   # comptes de démo
 ```
 
-L'application est accessible sur **http://localhost:8083**, Mailpit sur **http://localhost:8025**.
+Au démarrage, le conteneur rattache si besoin une base existante (`bank:adopt-legacy-schema`), applique les migrations (`migrate --force`), met en cache la configuration en production et lance cron.
 
-Le conteneur applicatif applique automatiquement les migrations SQL au démarrage (`database/migrate.php`) et configure les tâches cron.
+En production, `APP_KEY` doit être une clé Laravel (`php artisan key:generate --show`) et `JWT_SECRET` le secret de signature des JWT.
+
+## Migration depuis l'ancienne version (PHP sans framework)
+
+1. **Clés** : reportez l'ancienne valeur d'`APP_KEY` dans `JWT_SECRET` (les jetons de l'application mobile restent valides), puis générez une nouvelle `APP_KEY` : `docker compose run --rm app php artisan key:generate --show`.
+2. **E-mail** : `MAIL_FROM` devient `MAIL_FROM_ADDRESS` ; `MAIL_ENCRYPTION=tls|ssl` devient `MAIL_SCHEME=smtp|smtps`.
+3. **Base de données** : rien à faire. Au premier démarrage, `bank:adopt-legacy-schema` applique les scripts SQL historiques manquants (`database/legacy-sql/`) puis inscrit la base dans les migrations Laravel. Les mots de passe (bcrypt) restent valides.
+4. **Sessions** : les utilisateurs connectés devront se reconnecter une fois.
 
 ## Installation sans Docker
 
 ```bash
 composer install
-cp .env.example .env
-# Renseigner DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD, APP_KEY...
-php database/migrate.php
-php -S localhost:8080 -t public/
+cp .env.example .env && php artisan key:generate
+# Renseigner DB_*, JWT_SECRET, MAIL_*
+php artisan migrate
+php artisan db:seed            # facultatif : comptes de démo
+php artisan serve
+# Planificateur : * * * * * cd /chemin/du/projet && php artisan schedule:run
 ```
 
 ## Architecture
 
 ```
 app/
-├── Config/          # Configuration (DB, mailer)
-├── Controllers/     # Contrôleurs MVC (Auth, Dashboard, Account, Transaction,
-│   │                # Transfer, Loan, Card, Pos, Moderation, Profile, Ticket,
-│   │                # Notification, Message, AuditLog, ApiClient...)
-│   └── Api/         # Contrôleurs API REST
-├── Core/            # Framework (Router, Controller, Model, Database, Session,
-│                    # CSRF, JWT, Middleware)
-├── Helpers/         # Fonctions utilitaires (validations, formatage, SIRET...)
-├── Models/          # Modèles métier (User, Account, Transaction, Loan, Card...)
-├── Services/        # Services applicatifs (Mailer, CurrencyConverter)
-└── Views/           # Vues PHP par feature (layouts, dashboard, accounts...)
+├── Batch/                 # Traitements planifiés (opérations échues, intérêts, clôtures…)
+├── Console/Commands/      # Commandes bank:* (une par traitement + adoption du schéma)
+├── Http/
+│   ├── Controllers/       # Contrôleurs web ; Api/ pour l'API mobile (JWT) et de paiement
+│   └── Middleware/        # bank.auth, moderator, en-têtes de sécurité, CSRF
+├── Mail/                  # E-mails (réinitialisation de mot de passe)
+├── Models/                # Modèle Eloquent User (authentification)
+├── Repositories/          # Accès aux données et logique métier SQL (tableaux associatifs)
+├── Services/              # Conversion de devises
+├── Support/               # JWT, validation SIRET
+└── helpers.php            # Helpers globaux (prise de main, formats de montants…)
 database/
-├── migrate.php      # Lanceur de migrations
-├── migrations/      # 52 fichiers SQL versionnés (001_initial.sql à 052_...)
-└── process_*.php    # Tâches cron (intérêts, échéances, transactions...)
-docker/              # Configuration Nginx + crontab
-public/              # Front controller (index.php) + assets CSS/JS
-tests/               # Tests PHPUnit (Unit/)
-data/                # Volumes persistants (MySQL, uploads)
+├── migrations/            # Migrations Laravel
+├── schema/                # Dump du schéma de référence (chargé sur base vide)
+├── legacy-sql/            # Scripts SQL historiques (adoption d'anciennes bases)
+└── seeders/               # Comptes de démonstration
+resources/views/           # Gabarits Blade
+routes/                    # web.php, api.php, console.php (planification)
+docker/                    # Configuration Nginx + crontab
 ```
 
-## Stockage des données
+### Tâches planifiées
 
-Toutes les données sont persistées en base **MariaDB/MySQL**. Le schéma est défini par 52 migrations SQL ordonnées dans `database/migrations/` et appliquées automatiquement au démarrage du conteneur (ou via `php database/migrate.php`).
-
-Aucune donnée métier n'est stockée en JSON ; seuls les volumes Docker `data/mysql` (base) et `data/uploads` (futurs uploads) sont persistés sur disque.
+| Commande                              | Horaire              | Journal                      |
+|---------------------------------------|----------------------|------------------------------|
+| `bank:process-scheduled`              | chaque minute        | `data/scheduled-cron.log`    |
+| `bank:process-interests [--year=]`    | 1er janvier, 00:00   | `data/interests-cron.log`    |
+| `bank:process-account-closures`       | tous les jours, 02:00| `data/closures-cron.log`     |
+| `bank:process-loan-installments`      | tous les jours, 06:00| `data/loans-cron.log`        |
+| `bank:process-card-resets [--force]`  | 1er du mois, 00:05   | `data/card-resets-cron.log`  |
+| `bank:process-deferred-debits`        | manuel (modération)  | `data/deferred-debits-cron.log` |
 
 ## Tests
 
 ```bash
-./vendor/bin/phpunit
-# ou avec sortie lisible :
-./vendor/bin/phpunit --testdox
+# Base MariaDB dédiée « bankapp_test » (vidée à chaque test) ; hôte via DB_HOST/DB_PORT
+php artisan test
+vendor/bin/phpstan analyse
 ```
-
-Les tests utilisent une base SQLite en mémoire (`tests/TestDatabase.php`).
 
 ## Sécurité
 
-- **APP_KEY** : longueur minimale 32 caractères vérifiée au runtime (fail-fast).
-- **Mots de passe** : hashés avec bcrypt (`password_hash` / `password_verify`).
-- **Sessions** : régénération d'ID après connexion, cookie `httponly` + `samesite=Lax`, flag `secure` activé automatiquement derrière HTTPS.
-- **CSRF** : token par session, validation `hash_equals()` sur chaque requête POST/PUT/DELETE.
-- **XSS** : échappement systématique via le helper `e()` (`htmlspecialchars`).
+- **Clés** : `APP_KEY` (chiffrement Laravel) et `JWT_SECRET` (≥ 32 caractères, vérifiée au runtime) sont distinctes.
+- **Mots de passe** : bcrypt via `Hash` de Laravel (compatible avec les hash existants).
+- **Sessions** : régénération après connexion, cookie `httponly` + `samesite=Lax`, `secure` en production, expiration à la fermeture du navigateur.
+- **Statut des comptes** : suspension et bannissement appliqués en cours de session (vérification au plus toutes les 60 s).
+- **CSRF** : middleware Laravel sur toutes les requêtes web (champ `_token`, en-tête `X-CSRF-TOKEN` ou champ historique `csrf_token`).
+- **XSS** : échappement Blade `{{ }}`.
 - **En-têtes HTTP** : CSP, HSTS (en HTTPS), X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy.
-- **SQL Injection** : PDO en *prepared statements* partout, `ATTR_EMULATE_PREPARES=false`.
+- **SQL Injection** : requêtes préparées partout, `ATTR_EMULATE_PREPARES=false`.
 - **Rate limiting** : blocage 30 minutes après plusieurs tentatives de connexion échouées.
 - **Audit log** : journalisation structurée des actions sensibles (login, virement, modération…).
 
