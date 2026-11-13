@@ -35,12 +35,12 @@ $eventAccountsCount = count($ownEventAccounts) + count($internalEventAccounts) +
         @forelse ($totalsByCurrency as $cur => $t)
             @if ($loop->first)
                 <div class="stat-value">{!! fmt_amount_smart($t['balance']) !!} {{ $__sym[$cur] ?? $cur }}</div>
-                @if (abs($t['pending']) > 0.001)
-                    <div class="stat-sub"><i class="bi bi-clock" aria-hidden="true"></i> {{ $t['pending'] > 0 ? '+' : '' }}{!! fmt_amount_smart($t['pending']) !!} {{ $__sym[$cur] ?? $cur }} à venir</div>
+                @if ($t['pending_debits'] > 0.001)
+                    <div class="stat-sub" title="Solde après toutes les opérations débitrices à venir ({{ fmt_number($t['pending_debits']) }} {{ $cur }} de débits)"><i class="bi bi-clock" aria-hidden="true"></i> À venir : {!! fmt_amount_smart($t['balance'] - $t['pending_debits']) !!} {{ $__sym[$cur] ?? $cur }}</div>
                 @endif
             @else
                 <div class="stat-sub stat-sub--currency">+ {!! fmt_amount_smart($t['balance']) !!} {{ $__sym[$cur] ?? $cur }}
-                    @if (abs($t['pending']) > 0.001)({{ $t['pending'] > 0 ? '+' : '' }}{!! fmt_amount_smart($t['pending']) !!} à venir)@endif
+                    @if ($t['pending_debits'] > 0.001)(à venir : {!! fmt_amount_smart($t['balance'] - $t['pending_debits']) !!})@endif
                 </div>
             @endif
         @empty

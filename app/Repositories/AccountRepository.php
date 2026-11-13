@@ -557,7 +557,9 @@ class AccountRepository extends Repository
     {
         $result = [];
         foreach ($accountIds as $id) {
-            $result[(int) $id] = ['balance' => 0.0, 'future_balance' => 0.0];
+            // pending_debits : total des opérations débitrices à venir (positif),
+            // sans les crédits attendus.
+            $result[(int) $id] = ['balance' => 0.0, 'future_balance' => 0.0, 'pending_debits' => 0.0];
         }
         if (empty($result)) {
             return $result;
@@ -576,16 +578,18 @@ class AccountRepository extends Repository
                     SUM(CASE WHEN (scheduled_at IS NULL OR scheduled_at <= ?)
                              THEN CASE WHEN type = 'income' THEN amount ELSE -amount END
                              ELSE 0 END) AS current_balance,
-                    SUM(CASE WHEN type = 'income' THEN amount ELSE -amount END) AS total_balance
+                    SUM(CASE WHEN type = 'income' THEN amount ELSE -amount END) AS total_balance,
+                    SUM(CASE WHEN type = 'expense' AND scheduled_at > ? THEN amount ELSE 0 END) AS pending_expenses
                FROM transactions
               WHERE account_id IN ($placeholders)
               GROUP BY account_id"
         );
-        $stmt->execute(array_merge([$now], $ids));
+        $stmt->execute(array_merge([$now, $now], $ids));
         foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $row) {
             $aid = (int) $row['account_id'];
             $result[$aid]['balance']        = (float) $row['current_balance'];
             $result[$aid]['future_balance'] = (float) $row['total_balance'];
+            $result[$aid]['pending_debits'] = (float) $row['pending_expenses'];
         }
 
         // 2. Prélèvements (direct debits) planifiés : compte cible débité
@@ -598,6 +602,7 @@ class AccountRepository extends Repository
         $stmt->execute(array_merge([DirectDebitRepository::STATUS_SCHEDULED], $ids));
         foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $row) {
             $result[(int) $row['aid']]['future_balance'] -= (float) $row['total'];
+            $result[(int) $row['aid']]['pending_debits'] += (float) $row['total'];
         }
 
         // 3. Prélèvements planifiés : compte émetteur crédité
@@ -628,6 +633,7 @@ class AccountRepository extends Repository
             $emitter   = (int) ($row['emitter_account_id'] ?? 0);
             if (isset($result[$recipient])) {
                 $result[$recipient]['future_balance'] -= $amount;
+                $result[$recipient]['pending_debits'] += $amount;
             }
             if ($emitter !== 0 && isset($result[$emitter])) {
                 $result[$emitter]['future_balance'] += $amount;
@@ -644,6 +650,7 @@ class AccountRepository extends Repository
         $stmt->execute(array_merge([DeferredDebitRepository::STATUS_PENDING], $ids));
         foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $row) {
             $result[(int) $row['account_id']]['future_balance'] -= (float) $row['total'];
+            $result[(int) $row['account_id']]['pending_debits'] += (float) $row['total'];
         }
 
         // 6. Échéances de crédit à venir (crédits actifs / en cours d'approbation)
@@ -662,6 +669,7 @@ class AccountRepository extends Repository
         ));
         foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $row) {
             $result[(int) $row['aid']]['future_balance'] -= (float) $row['total'];
+            $result[(int) $row['aid']]['pending_debits'] += (float) $row['total'];
         }
 
         return $result;

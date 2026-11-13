@@ -44,6 +44,7 @@ class DashboardController extends Controller
                 $aid = (int) $account['id'];
                 $account['balance']        = $balances[$aid]['balance'] ?? 0.0;
                 $account['future_balance'] = $balances[$aid]['future_balance'] ?? 0.0;
+                $account['pending_debits'] = $balances[$aid]['pending_debits'] ?? 0.0;
             }
             unset($account);
         };
@@ -59,9 +60,9 @@ class DashboardController extends Controller
                 continue;
             }
             $cur = (string) $account['currency'];
-            $totalsByCurrency[$cur] ??= ['balance' => 0.0, 'pending' => 0.0];
-            $totalsByCurrency[$cur]['balance'] += (float) $account['balance'];
-            $totalsByCurrency[$cur]['pending'] += (float) ($account['future_balance'] ?? $account['balance']) - (float) $account['balance'];
+            $totalsByCurrency[$cur] ??= ['balance' => 0.0, 'pending_debits' => 0.0];
+            $totalsByCurrency[$cur]['balance']        += (float) $account['balance'];
+            $totalsByCurrency[$cur]['pending_debits'] += (float) ($account['pending_debits'] ?? 0.0);
         }
         // Devise principale en premier (EUR, puis par montant décroissant)
         uksort($totalsByCurrency, fn ($x, $y) => [$x !== 'EUR', -abs($totalsByCurrency[$x]['balance'])] <=> [$y !== 'EUR', -abs($totalsByCurrency[$y]['balance'])]);
