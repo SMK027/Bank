@@ -9,13 +9,12 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Exige une session authentifiée et applique en temps réel les suspensions
- * et bannissements (statut relu en base au plus toutes les 60 s).
+ * Exige une session authentifiée et applique immédiatement les suspensions
+ * et bannissements (statut relu en base à chaque requête : une lecture par
+ * clé primaire, pour qu'une session ouverte ne survive pas à la sanction).
  */
 class EnsureAuthenticated
 {
-    private const STATUS_TTL = 60;
-
     public function handle(Request $request, Closure $next): Response
     {
         if (! Auth::check()) {
@@ -42,10 +41,6 @@ class EnsureAuthenticated
     private function enforceStatus(Request $request): ?Response
     {
         $now = time();
-        if ($now - (int) session('status_checked_at', 0) < self::STATUS_TTL) {
-            return null;
-        }
-        session()->put('status_checked_at', $now);
 
         $users = new UserRepository();
         $user  = $users->find((int) Auth::id());

@@ -47,7 +47,7 @@ class AuthTest extends FeatureTestCase
         $this->post('/login', ['email' => 'alice@test.local', 'password' => 'Secret1234!']);
 
         (new UserRepository())->update($id, ['status' => 'banned']);
-        $this->withSession(['status_checked_at' => 0])->get('/dashboard')->assertRedirect('/login');
+        $this->get('/dashboard')->assertRedirect('/login');
         $this->assertGuest();
     }
 

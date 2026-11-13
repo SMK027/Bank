@@ -471,7 +471,6 @@ class AuthController extends Controller
         Auth::loginUsingId($userId);
         request()->session()->regenerate();
         session()->put('birth_date_missing', $birthDateMissing);
-        session()->put('status_checked_at', time());
         session()->forget(self::ACCOUNT_CONTROL_SESSION_KEY);
     }
 }
