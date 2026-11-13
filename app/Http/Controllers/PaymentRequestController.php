@@ -10,6 +10,7 @@ use App\Repositories\PaymentRequestRepository;
 use App\Repositories\TransactionRepository;
 use App\Repositories\TransferRepository;
 use App\Repositories\UserRepository;
+use App\Services\CurrencyConverter;
 
 class PaymentRequestController extends Controller
 {
@@ -188,19 +189,7 @@ class PaymentRequestController extends Controller
             return;
         }
 
-        $amount   = (float) $request['amount'];
-        $balance  = $this->accountModel->getBalance($fromAccountId);
-        $overdraft = (float) ($fromAccount['overdraft'] ?? 0);
-
-        if ($balance - $amount < -$overdraft) {
-            $this->setFlash('danger', sprintf(
-                'Fonds insuffisants. Solde disponible : %s € (découvert autorisé : %s €).',
-                number_format($balance, 2, ',', ' '),
-                number_format($overdraft, 2, ',', ' ')
-            ));
-            $this->redirect('/payment-requests');
-            return;
-        }
+        $amount = (float) $request['amount'];
 
         // Compte créditeur : soit celui spécifié dans la demande, soit n'importe quel compte actif du demandeur
         $toAccountId = (int) ($request['from_account_id'] ?? 0);
@@ -226,15 +215,59 @@ class PaymentRequestController extends Controller
             return;
         }
 
+        // ── Conversion : la demande est libellée dans sa devise ; le payeur est
+        // débité dans la devise de son compte, le demandeur crédité dans la sienne.
+        $requestCurrency = (string) ($request['currency'] ?: ($toAccount['currency'] ?? 'EUR'));
+        $fromCurrency    = (string) ($fromAccount['currency'] ?? 'EUR');
+        $toCurrency      = (string) ($toAccount['currency'] ?? 'EUR');
+        try {
+            $converter    = new CurrencyConverter();
+            $debitConv    = $converter->convert($amount, $requestCurrency, $fromCurrency);
+            $creditConv   = $converter->convert($amount, $requestCurrency, $toCurrency);
+        } catch (\Throwable $e) {
+            $this->setFlash('danger', sprintf(
+                'Paiement impossible : conversion %s → %s indisponible. Réessayez plus tard.',
+                $requestCurrency,
+                $fromCurrency !== $requestCurrency ? $fromCurrency : $toCurrency
+            ));
+            $this->redirect('/payment-requests');
+            return;
+        }
+        $debitAmount  = (float) $debitConv['amount'];
+        $creditAmount = (float) $creditConv['amount'];
+
+        $balance   = $this->accountModel->getBalance($fromAccountId);
+        $overdraft = (float) ($fromAccount['overdraft'] ?? 0);
+        if ($balance - $debitAmount < -$overdraft) {
+            $this->setFlash('danger', sprintf(
+                'Fonds insuffisants. Solde disponible : %s %s (découvert autorisé : %s %s).',
+                fmt_number($balance), $fromCurrency,
+                fmt_number($overdraft), $fromCurrency
+            ));
+            $this->redirect('/payment-requests');
+            return;
+        }
+
         $motifLabel = 'Paiement demande #' . $requestId . ($request['motif'] !== '' ? ' — ' . $request['motif'] : '');
+        $debitLabel = $motifLabel;
+        if ($fromCurrency !== $requestCurrency) {
+            $debitLabel .= sprintf(' (conversion %s %s → %s %s, taux 1 %s = %s %s)',
+                fmt_number($amount), $requestCurrency, fmt_number($debitAmount), $fromCurrency,
+                $requestCurrency, number_format((float) $debitConv['rate'], 6, ',', ' '), $fromCurrency);
+        }
+        $creditLabel = $motifLabel;
+        if ($toCurrency !== $requestCurrency) {
+            $creditLabel .= sprintf(' (conversion %s %s → %s %s)',
+                fmt_number($amount), $requestCurrency, fmt_number($creditAmount), $toCurrency);
+        }
 
         // Débit sur le compte du payeur
         $debitTxId = $this->transactionModel->addTransaction(
             $fromAccountId,
             'expense',
-            $amount,
+            $debitAmount,
             'Virement',
-            $motifLabel,
+            $debitLabel,
             $userId
         );
 
@@ -242,9 +275,9 @@ class PaymentRequestController extends Controller
         $creditTxId = $this->transactionModel->addTransaction(
             $toAccountId,
             'income',
-            $amount,
+            $creditAmount,
             'Virement',
-            $motifLabel,
+            $creditLabel,
             $userId
         );
 
@@ -253,11 +286,15 @@ class PaymentRequestController extends Controller
             $fromAccountId,
             $toAccountId,
             $userId,
-            $amount,
+            $debitAmount,
             $motifLabel,
             null,
             $debitTxId,
-            $creditTxId
+            $creditTxId,
+            $fromCurrency,
+            $toCurrency,
+            $fromCurrency !== $toCurrency ? round($creditAmount / max($debitAmount, 0.01), 6) : null,
+            $fromCurrency !== $toCurrency ? $creditAmount : null
         );
 
         $this->requestModel->markPaid($requestId, $fromAccountId, $transferId);
@@ -272,11 +309,9 @@ class PaymentRequestController extends Controller
             '/payment-requests'
         );
 
-        $this->setFlash('success', sprintf(
-            'Paiement de %s %s effectué.',
-            number_format($amount, 2, ',', ' '),
-            $request['currency']
-        ));
+        $this->setFlash('success', $fromCurrency !== $requestCurrency
+            ? sprintf('Paiement de %s %s effectué (%s %s débités).', fmt_number($amount), $requestCurrency, fmt_number($debitAmount), $fromCurrency)
+            : sprintf('Paiement de %s %s effectué.', fmt_number($amount), $requestCurrency));
         $this->redirect('/payment-requests');
     }
 
