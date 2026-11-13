@@ -45,7 +45,7 @@ data/uploads/*
 *.log
 
 # Composer
-composer.lock
+# composer.lock est désormais versionné
 
 # PHPUnit
 .phpunit.result.cache
@@ -54,3 +54,14 @@ coverage/
 
 # Prompt
 prompt.md
+# Laravel
+/storage/*.key
+/storage/pail
+/public/hot
+/public/storage
+/public/build
+.env.backup
+.env.production
+
+# Ancien vendor/ appartenant à root (créé par Docker), à supprimer avec sudo
+/vendor.root-owned/
