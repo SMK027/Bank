@@ -25,6 +25,11 @@ abstract class Repository
     /** Mettre à false pour les tables qui n'ont pas de colonne `created_at`. */
     protected bool $hasCreatedAt = true;
 
+    public function tableName(): string
+    {
+        return $this->table;
+    }
+
     protected function getPdo(): PDO
     {
         return DB::connection()->getPdo();

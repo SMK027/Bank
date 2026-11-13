@@ -3,26 +3,65 @@
 @section('content')
 <div class="page-header">
     <div>
-        <h1><i class="bi bi-shield-check"></i> Modération — Comptes</h1>
-        <p class="page-description">Vue globale de tous les comptes bancaires</p>
+        <h1><i class="bi bi-shield-check" aria-hidden="true"></i> Modération</h1>
+        <p class="page-description">Vue d'ensemble de la plateforme et de tous les comptes.</p>
     </div>
-    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-        <span class="btn btn-outline btn-sm disabled" aria-current="page"><i class="bi bi-shield-check"></i> Comptes</span>
-        <a href="/moderation/accounts/create" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Créer un compte</a>
-        <a href="/moderation/internal-accounts/create" class="btn btn-warning btn-sm" title="Compte de modération réservé aux tests, non partageable"><i class="bi bi-tools"></i> Compte interne</a>
-        <a href="/moderation/transfers" class="btn btn-outline btn-sm"><i class="bi bi-arrow-left-right"></i> Virements</a>
-        <a href="/moderation/recurring-transfers" class="btn btn-outline btn-sm"><i class="bi bi-arrow-repeat"></i> Virements récurrents</a>
-        <a href="/moderation/direct-debits" class="btn btn-outline btn-sm"><i class="bi bi-file-earmark-arrow-down"></i> Prélèvements</a>
-        <a href="/moderation/mandates" class="btn btn-outline btn-sm"><i class="bi bi-file-earmark-text"></i> Mandats</a>
-        <a href="/moderation/guardianships" class="btn btn-outline btn-sm"><i class="bi bi-person-lock"></i> Tutelles légales</a>
-        <a href="/moderation/tickets" class="btn btn-outline btn-sm"><i class="bi bi-ticket-perforated"></i> Tickets</a>
-        <a href="/moderation/users" class="btn btn-outline btn-sm"><i class="bi bi-people"></i> Utilisateurs</a>
-        <a href="/moderation/audit-log" class="btn btn-outline btn-sm"><i class="bi bi-journal-text"></i> Journal d'audit</a>
-        <a href="/moderation/savings-rate" class="btn btn-outline btn-sm"><i class="bi bi-percent"></i> Taux d'intérêt</a>
-        <a href="/moderation/features" class="btn btn-outline btn-sm"><i class="bi bi-toggles"></i> Fonctionnalités</a>
-        <a href="/moderation/events" class="btn btn-outline btn-sm"><i class="bi bi-calendar2-week"></i> Événements</a>
+    <div class="btn-group">
+        <a href="/moderation/accounts/create" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i> Créer un compte</a>
+        <a href="/moderation/internal-accounts/create" class="btn btn-outline btn-sm" title="Compte de modération réservé aux tests, non partageable"><i class="bi bi-tools" aria-hidden="true"></i> Compte interne</a>
     </div>
 </div>
+
+@php $k = $kpis; $maxOps = max(1, max(array_column($k['daily_ops'], 'n'))); @endphp
+<section class="mod-kpis" aria-label="Indicateurs">
+    <a class="kpi" href="/moderation/users">
+        <span class="kpi__label"><i class="bi bi-people" aria-hidden="true"></i> Utilisateurs actifs</span>
+        <strong class="kpi__value">{{ number_format($k['users_active'], 0, ',', ' ') }}</strong>
+        <span class="kpi__sub">+{{ $k['users_new7'] }} sur 7 jours{{ $k['users_blocked'] ? ' · ' . $k['users_blocked'] . ' suspendu(s)/banni(s)' : '' }}</span>
+    </a>
+    <a class="kpi" href="/moderation/audit-log">
+        <span class="kpi__label"><i class="bi bi-activity" aria-hidden="true"></i> Opérations (7 j)</span>
+        <strong class="kpi__value">{{ number_format($k['ops7'], 0, ',', ' ') }}</strong>
+        <span class="kpi__sub">{!! fmt_amount_smart($k['volume7']) !!} de volume (toutes devises)</span>
+        <span class="kpi__spark" role="img" aria-label="Opérations par jour sur 14 jours : {{ implode(', ', array_column($k['daily_ops'], 'n')) }}">
+            @foreach ($k['daily_ops'] as $d)
+                <span style="height: {{ max(6, round($d['n'] / $maxOps * 100)) }}%" title="{{ date('d/m', strtotime($d['d'])) }} : {{ $d['n'] }}"></span>
+            @endforeach
+        </span>
+    </a>
+    <a class="kpi {{ $k['tickets_open'] ? 'kpi--warn' : '' }}" href="/moderation/tickets">
+        <span class="kpi__label"><i class="bi bi-ticket-perforated" aria-hidden="true"></i> Tickets en attente</span>
+        <strong class="kpi__value">{{ $k['tickets_open'] }}</strong>
+        <span class="kpi__sub">{{ $k['tickets_open'] ? 'À traiter' : 'Rien en attente' }}</span>
+    </a>
+    <a class="kpi {{ count($k['overdrawn']) ? 'kpi--danger' : '' }}" href="#kpi-overdrawn">
+        <span class="kpi__label"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Dépassements de découvert</span>
+        <strong class="kpi__value">{{ count($k['overdrawn']) }}</strong>
+        <span class="kpi__sub">{{ $k['frozen'] }} compte(s) gelé(s)</span>
+    </a>
+</section>
+
+@if (!empty($k['overdrawn']))
+<section class="card card-static mb-2" id="kpi-overdrawn" aria-labelledby="overdrawn-title">
+    <div class="card-header"><h3 id="overdrawn-title"><i class="bi bi-exclamation-triangle text-danger" aria-hidden="true"></i> Comptes au-delà du découvert autorisé</h3></div>
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th scope="col">Compte</th><th scope="col">Titulaire</th><th scope="col" class="amount">Solde</th><th scope="col" class="amount">Découvert autorisé</th><th scope="col"></th></tr></thead>
+            <tbody>
+            @foreach ($k['overdrawn'] as $a)
+                <tr>
+                    <td><a href="/accounts/{{ (int) $a['id'] }}">{{ $a['name'] }}</a></td>
+                    <td>{{ $a['owner_name'] }}</td>
+                    <td class="amount text-danger">{!! fmt_amount_smart((float) $a['balance']) !!} {{ $a['currency'] }}</td>
+                    <td class="amount">{!! fmt_amount_smart((float) $a['overdraft']) !!} {{ $a['currency'] }}</td>
+                    <td class="text-right"><a href="/moderation/accounts/{{ (int) $a['id'] }}/agios" class="btn btn-outline btn-sm">Rapport agios</a></td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+    </div>
+</section>
+@endif
 
 @if (!empty($pendingDeferredDebitCount))
 <div class="card mb-2" style="border-left:4px solid var(--warning);">

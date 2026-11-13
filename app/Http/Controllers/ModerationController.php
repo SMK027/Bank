@@ -73,21 +73,21 @@ class ModerationController extends Controller
 
         $allAccounts = $this->accountModel->findAll('id', 'ASC');
 
-        // Enrichir chaque compte avec son solde, son propriétaire et les utilisateurs avec accès partagé
-        foreach ($allAccounts as &$acc) {
-            $acc['balance'] = $this->accountModel->getBalance((int) $acc['id']);
-            $owner = $this->userModel->find((int) $acc['user_id']);
-            $acc['owner_name'] = $owner ? $owner['username'] : 'Inconnu';
-
-            $sharedUsers = [];
-            $accesses = $this->accessModel->getAccessesForAccount((int) $acc['id']);
-            foreach ($accesses as $access) {
-                $u = $this->userModel->find((int) $access['user_id']);
-                if ($u) {
-                    $sharedUsers[] = $u['username'];
-                }
+        // Soldes, propriétaires et accès partagés chargés en quelques requêtes
+        // groupées (au lieu de plusieurs requêtes par compte).
+        $ids       = array_map(fn ($a) => (int) $a['id'], $allAccounts);
+        $balances  = $this->accountModel->getBalancesBatch($ids);
+        $usernames = DB::table('users')->pluck('username', 'id')->all();
+        $shared    = [];
+        foreach (DB::table((new AccountAccessRepository())->tableName())->get(['account_id', 'user_id']) as $row) {
+            if (isset($usernames[$row->user_id])) {
+                $shared[(int) $row->account_id][] = $usernames[$row->user_id];
             }
-            $acc['shared_users'] = $sharedUsers;
+        }
+        foreach ($allAccounts as &$acc) {
+            $acc['balance']      = $balances[(int) $acc['id']]['balance'] ?? 0.0;
+            $acc['owner_name']   = $usernames[(int) $acc['user_id']] ?? 'Inconnu';
+            $acc['shared_users'] = $shared[(int) $acc['id']] ?? [];
         }
         unset($acc);
 
@@ -98,7 +98,48 @@ class ModerationController extends Controller
             'allAccounts' => $allAccounts,
             'pendingClosureCount'        => $this->accountModel->countDisabled(),
             'pendingDeferredDebitCount'  => $deferredDebitModel->countDue(),
+            'kpis'                       => $this->moderationKpis($allAccounts),
         ]);
+    }
+
+    /**
+     * Indicateurs du tableau de bord de modération.
+     */
+    private function moderationKpis(array $accounts): array
+    {
+        $since7 = date('Y-m-d H:i:s', strtotime('-7 days'));
+        $ops    = DB::table('transactions')
+            ->where('created_at', '>=', $since7)
+            ->where(fn ($w) => $w->whereNull('scheduled_at')->orWhere('scheduled_at', '<=', now()))
+            ->selectRaw('COUNT(*) AS n, COALESCE(SUM(amount), 0) AS volume')->first();
+        $daily  = DB::table('transactions')
+            ->where('created_at', '>=', date('Y-m-d 00:00:00', strtotime('-13 days')))
+            ->selectRaw('DATE(created_at) AS d, COUNT(*) AS n')->groupBy('d')->pluck('n', 'd')->all();
+        $series = [];
+        for ($i = 13; $i >= 0; $i--) {
+            $d = date('Y-m-d', strtotime("-{$i} days"));
+            $series[] = ['d' => $d, 'n' => (int) ($daily[$d] ?? 0)];
+        }
+
+        $overdrawn = array_values(array_filter($accounts, function ($a) {
+            if (!empty($a['disabled_at']) || ($a['type'] ?? '') === 'event') {
+                return false;
+            }
+            $limit = AccountRepository::typeAllowsOverdraft($a['type'] ?? 'standard') ? (float) ($a['overdraft'] ?? 0) : 0.0;
+            return (float) $a['balance'] < -$limit - 0.004;
+        }));
+
+        return [
+            'users_active'  => DB::table('users')->where('status', 'active')->count(),
+            'users_new7'    => DB::table('users')->where('created_at', '>=', $since7)->count(),
+            'users_blocked' => DB::table('users')->whereIn('status', ['suspended', 'banned'])->count(),
+            'ops7'          => (int) $ops->n,
+            'volume7'       => (float) $ops->volume,
+            'frozen'        => count(array_filter($accounts, fn ($a) => !empty($a['frozen']))),
+            'overdrawn'     => $overdrawn,
+            'tickets_open'  => DB::table('tickets')->whereNotIn('status', ['closed', 'resolved', 'rejected'])->count(),
+            'daily_ops'     => $series,
+        ];
     }
 
     /**
