@@ -125,7 +125,8 @@ $personalSenderSharedAccounts = array_values(array_filter($sharedAccounts, fn(ar
                                     @foreach ($ownAccounts as $acc)
                                         <option value="{!! (int) $acc['id'] !!}"
                                                 data-currency="{{ $acc['currency'] }}"
-                                                data-internal="{!! !empty($acc['internal']) ? '1' : '0' !!}">
+                                                data-internal="{!! !empty($acc['internal']) ? '1' : '0' !!}"
+                                                @selected(($prefill['to'] ?? 0) === (int) $acc['id'])>
                                             {{ $acc['name'] }}
                                             ({!! fmt_amount_smart((float) ($acc['balance'] ?? 0)) !!} {{ $acc['currency'] }})
                                         </option>
@@ -149,7 +150,8 @@ $personalSenderSharedAccounts = array_values(array_filter($sharedAccounts, fn(ar
                                     @foreach ($sharedAccounts as $acc)
                                         <option value="{!! (int) $acc['id'] !!}"
                                                 data-currency="{{ $acc['currency'] }}"
-                                                data-internal="{!! !empty($acc['internal']) ? '1' : '0' !!}">
+                                                data-internal="{!! !empty($acc['internal']) ? '1' : '0' !!}"
+                                                @selected(($prefill['to'] ?? 0) === (int) $acc['id'])>
                                             {{ $acc['name'] }}
                                             ({!! fmt_amount_smart((float) ($acc['balance'] ?? 0)) !!} {{ $acc['currency'] }})
                                         </option>
@@ -950,4 +952,27 @@ $personalSenderSharedAccounts = array_values(array_filter($sharedAccounts, fn(ar
     };
 })();
 </script>
+@if (!empty($prefill['amount']) || !empty($prefill['motif']) || !empty($prefill['recurring']))
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var p = @json($prefill);
+    var set = function (id, v) { var el = document.getElementById(id); if (el && v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } };
+    set('amount-p', p.amount);
+    set('motif-p', p.motif);
+    var to = document.getElementById('to_account_id');
+    if (to && p.to) to.dispatchEvent(new Event('change', { bubbles: true }));
+    if (p.recurring && typeof setSchedMode === 'function') {
+        setSchedMode('p', 'recurring');
+        set('interval_days-p', String(p.recurring));
+        var d = new Date(); d.setDate(d.getDate() + 1);
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        var first = document.getElementById('first_execution_at-p');
+        if (first && !first.value) {
+            var val = pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' 09:00';
+            if (first._flatpickr) first._flatpickr.setDate(val, true, 'd/m/Y H:i'); else first.value = val;
+        }
+    }
+});
+</script>
+@endif
 @endsection

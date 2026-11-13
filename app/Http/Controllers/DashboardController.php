@@ -72,6 +72,9 @@ class DashboardController extends Controller
             'totalBalance'     => $totalBalance,
             'isMinor'          => $isMinor,
             'eventLeaderboard' => $eventLeaderboard,
+            'savingsGoals'     => (new \App\Repositories\SavingsGoalRepository())->forAccounts(
+                array_map(fn ($a) => (int) $a['id'], array_merge($ownAccounts, $sharedAccounts))
+            ),
         ]);
     }
 }

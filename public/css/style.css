@@ -5685,3 +5685,18 @@ select:focus-visible, input:focus-visible, textarea:focus-visible {
 .benef-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .benef-row__main small { color: var(--gray); font-size: 0.8rem; }
 @media (max-width: 860px) { .benef-layout { grid-template-columns: 1fr; } }
+
+/* Objectif d'épargne (en-tête du compte) */
+.acct-goal { margin-top: 1rem; padding: 0.8rem 0.9rem; border-radius: 12px; background: rgba(255, 255, 255, 0.14); }
+.acct-goal__head, .acct-goal__foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.35rem 0.75rem; font-size: 0.85rem; }
+.acct-goal__head span:last-child { font-weight: 700; font-variant-numeric: tabular-nums; }
+.acct-goal__track { height: 8px; margin: 0.5rem 0; border-radius: 999px; background: rgba(255, 255, 255, 0.25); overflow: hidden; }
+.acct-goal__fill { height: 100%; border-radius: 999px; background: #fff; transition: width 0.4s ease; }
+.acct-goal__foot { font-size: 0.78rem; opacity: 0.92; }
+.acct-goal__cta { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 999px; background: #fff; color: var(--acct-accent, var(--primary)); font-weight: 600; }
+.acct-goal__cta:hover { color: var(--acct-accent, var(--primary)); background: rgba(255, 255, 255, 0.88); }
+.card-goal { margin-top: 0.75rem; }
+.card-goal__head { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.78rem; color: var(--gray); }
+.card-goal__head strong { color: var(--dark); font-variant-numeric: tabular-nums; }
+.card-goal__track { height: 6px; margin-top: 0.3rem; border-radius: 999px; background: var(--gray-lighter); overflow: hidden; }
+.card-goal__fill { height: 100%; border-radius: 999px; background: var(--chart); }

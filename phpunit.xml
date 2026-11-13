@@ -18,7 +18,6 @@
         </include>
     </source>
     <php>
-        <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
@@ -26,6 +25,10 @@
         <env name="DB_CONNECTION" value="mariadb" force="true"/>
         <!-- Base dédiée aux tests (vidée par RefreshDatabase). Hôte/port : DB_HOST / DB_PORT. -->
         <env name="DB_DATABASE" value="bankapp_test" force="true"/>
+        <!-- $_SERVER est lu en priorité par Laravel : on le force aussi. -->
+        <server name="DB_DATABASE" value="bankapp_test" force="true"/>
+        <server name="APP_ENV" value="testing" force="true"/>
+        <env name="APP_ENV" value="testing" force="true"/>
         <env name="JWT_SECRET" value="test_secret_key_for_jwt_at_least_32_characters_long"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>

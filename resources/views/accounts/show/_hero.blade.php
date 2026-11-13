@@ -115,6 +115,39 @@
         @endif
     </dl>
 
+    @if (!empty($savingsGoal))
+        @php [$__goal, $__gp] = [$savingsGoal['goal'], $savingsGoal['progress']]; @endphp
+        @if ($__goal)
+            <div class="acct-goal">
+                <div class="acct-goal__head">
+                    <span><i class="bi bi-flag" aria-hidden="true"></i> Objectif · <strong>{{ $__goal['name'] }}</strong></span>
+                    <span>{!! fmt_amount_smart($__gp['saved']) !!} / {!! fmt_amount_smart((float) $__goal['target_amount']) !!} {{ $__cur }}</span>
+                </div>
+                <div class="acct-goal__track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $__gp['pct'] }}"
+                     aria-label="Progression de l'objectif {{ $__goal['name'] }}">
+                    <div class="acct-goal__fill" style="width: {{ $__gp['pct'] }}%"></div>
+                </div>
+                <div class="acct-goal__foot">
+                    @if ($__gp['reached'])
+                        <span><i class="bi bi-trophy" aria-hidden="true"></i> Objectif atteint, bravo !</span>
+                    @else
+                        <span>{{ $__gp['pct'] }} % · reste {!! fmt_amount_smart($__gp['remaining']) !!} {{ $__cur }}
+                            @if (!empty($__goal['target_date']))
+                                avant le {{ date('d/m/Y', strtotime($__goal['target_date'])) }}
+                                @if ($__gp['monthly_needed']) — soit {!! fmt_amount_smart($__gp['monthly_needed']) !!} {{ $__cur }} / mois @endif
+                            @endif
+                        </span>
+                        @if ($isOwner && $__gp['monthly_needed'])
+                            <a class="acct-goal__cta" href="/transfers/create?to={{ $__accId }}&amount={{ $__gp['monthly_needed'] }}&recurring=30&motif={{ urlencode('Objectif ' . $__goal['name']) }}">
+                                <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Programmer {!! fmt_amount_smart($__gp['monthly_needed']) !!} {{ $__cur }} / mois
+                            </a>
+                        @endif
+                    @endif
+                </div>
+            </div>
+        @endif
+    @endif
+
     <div class="acct-actions">
         <button type="button" class="acct-action acct-action--primary" data-dialog-open="dlg-tx" aria-haspopup="dialog">
             <i class="bi bi-plus-lg" aria-hidden="true"></i><span>{{ $__type === 'vault' ? 'Opération de caisse' : 'Opération' }}</span>
@@ -127,6 +160,11 @@
         @if ($isOwner || $isModerator)
             <button type="button" class="acct-action" data-dialog-open="dlg-share" aria-haspopup="dialog">
                 <i class="bi bi-person-plus" aria-hidden="true"></i><span>Partager</span>
+            </button>
+        @endif
+        @if (!empty($savingsGoal) && ($isOwner || $isModerator))
+            <button type="button" class="acct-action" data-dialog-open="dlg-goal" aria-haspopup="dialog">
+                <i class="bi bi-flag" aria-hidden="true"></i><span>{{ $savingsGoal['goal'] ? 'Objectif' : 'Fixer un objectif' }}</span>
             </button>
         @endif
         <a href="/accounts/{{ $__accId }}/statement" class="acct-action" title="Générer un relevé PDF">

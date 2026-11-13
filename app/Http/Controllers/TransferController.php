@@ -98,6 +98,13 @@ class TransferController extends Controller
                 fn (array $b) => $b['receiving_account'] !== null
             )),
             'preselectBeneficiary' => (int) (request()->query('beneficiary') ?? 0),
+            // Pré-remplissage (ex. bouton « Programmer » d'un objectif d'épargne)
+            'prefill' => [
+                'to'        => (int) (request()->query('to') ?? 0),
+                'amount'    => is_numeric(request()->query('amount')) && (float) request()->query('amount') > 0 ? round((float) request()->query('amount'), 2) : null,
+                'motif'     => mb_substr(trim((string) (request()->query('motif') ?? '')), 0, 120),
+                'recurring' => max(0, min(365, (int) (request()->query('recurring') ?? 0))),
+            ],
             'isModerator'    => $this->isModerator(),
             'allAccountsJson'=> $allAccountsJson,
             'allUsers'       => $allUsers,

@@ -824,6 +824,7 @@ class AccountController extends Controller
             'txPerPage'            => $txPerPage,
             'txFilters'            => $txFilters,
             'chartData'            => $this->chartData($accountId, $balance),
+            'savingsGoal'          => $this->savingsGoalFor($account, $balance),
             'upcomingDebits'       => $upcomingDebits,
             'upcomingLoanInstallments' => $upcomingLoanInstallments,
             'balance'             => $balance,
@@ -1595,6 +1596,34 @@ class AccountController extends Controller
 
 </body>
 </html>';
+    }
+
+    /**
+     * Objectif d'épargne du compte et sa progression ; notifie le titulaire
+     * la première fois que l'objectif est atteint.
+     */
+    private function savingsGoalFor(array $account, float $balance): ?array
+    {
+        if (!\App\Repositories\SavingsGoalRepository::eligible($account['type'] ?? null)) {
+            return null;
+        }
+        $repo = new \App\Repositories\SavingsGoalRepository();
+        $goal = $repo->forAccount((int) $account['id']);
+        if (!$goal) {
+            return ['goal' => null, 'progress' => null];
+        }
+        $progress = \App\Repositories\SavingsGoalRepository::progress($goal, $balance);
+        if ($progress['reached'] && $repo->markReached($goal)) {
+            (new \App\Repositories\NotificationRepository())->notify(
+                (int) $account['user_id'], 'savings_goal_reached',
+                'Objectif atteint : ' . $goal['name'],
+                sprintf('Votre compte « %s » a atteint son objectif de %s %s.', $account['name'],
+                    number_format((float) $goal['target_amount'], 2, ',', ' '), $account['currency']),
+                '/accounts/' . (int) $account['id']
+            );
+        }
+
+        return ['goal' => $goal, 'progress' => $progress];
     }
 
     /**

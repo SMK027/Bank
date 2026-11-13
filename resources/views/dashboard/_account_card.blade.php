@@ -78,6 +78,14 @@ if (!empty($account['frozen'])) { $classes[] = 'account-frozen'; }
                 </div>
             @endif
 
+            @if (!empty($savingsGoals[(int) $account['id']]))
+                @php $__gp = \App\Repositories\SavingsGoalRepository::progress($savingsGoals[(int) $account['id']], $balance); @endphp
+                <div class="card-goal" aria-label="Objectif {{ $savingsGoals[(int) $account['id']]['name'] }} : {{ $__gp['pct'] }} %">
+                    <div class="card-goal__head"><span><i class="bi bi-flag" aria-hidden="true"></i> {{ $savingsGoals[(int) $account['id']]['name'] }}</span><strong>{{ $__gp['pct'] }} %</strong></div>
+                    <div class="card-goal__track"><div class="card-goal__fill" style="width: {{ $__gp['pct'] }}%"></div></div>
+                </div>
+            @endif
+
             @php
                 $showPending   = !$isEvent && abs($future - $balance) > 0.001;
                 $showOverdraft = $variant === 'own' && $overdraft > 0 && $balance >= 0;

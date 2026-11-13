@@ -23,6 +23,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentRequestController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SavingsGoalController;
 use App\Http\Controllers\SavingsInterestController;
 use App\Http\Controllers\SupervisorController;
 use App\Http\Controllers\TicketController;
@@ -78,6 +79,8 @@ Route::get('/accounts/{id}', [AccountController::class, 'show'])->middleware(['b
 Route::get('/accounts/{id}/statement', [AccountController::class, 'statementForm'])->middleware(['bank.auth']);
 Route::get('/accounts/{id}/statement/pdf', [AccountController::class, 'generateStatement'])->middleware(['bank.auth']);
 Route::get('/accounts/{id}/export.csv', [AccountController::class, 'exportCsv'])->middleware(['bank.auth']);
+Route::post('/accounts/{id}/goal', [SavingsGoalController::class, 'save'])->middleware(['bank.auth']);
+Route::post('/accounts/{id}/goal/delete', [SavingsGoalController::class, 'destroy'])->middleware(['bank.auth']);
 Route::get('/accounts/{id}/edit', [AccountController::class, 'editForm'])->middleware(['bank.auth']);
 Route::post('/accounts/{id}/edit', [AccountController::class, 'edit'])->middleware(['bank.auth']);
 Route::get('/accounts/{id}/transfer', [AccountController::class, 'transferForm'])->middleware(['bank.auth']);

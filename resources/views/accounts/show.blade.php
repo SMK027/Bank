@@ -85,6 +85,7 @@
     @include('accounts.show._info-alerts')
     @include('accounts.show._charts')
     @include('accounts.show._forms')
+    @include('accounts.show._goal-dialog')
     @include('accounts.show._upcoming')
     @include('accounts.show._history')
     @include('accounts.show._split-modal')
