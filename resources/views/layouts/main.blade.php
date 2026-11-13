@@ -8,6 +8,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="theme-color" content="#3b5bdb">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script>
+        // Thème appliqué avant l'affichage pour éviter un flash clair.
+        try { var t = localStorage.getItem('theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
     <title>{{ $title ?? 'BankApp' }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -155,6 +159,11 @@
                                     <span class="tb-dd-icon" aria-hidden="true"><i class="bi bi-person"></i></span>
                                     <span class="tb-dd-text"><strong>Mon profil</strong><small>Mot de passe, PIN, QR code</small></span>
                                 </a>
+                                <div class="tb-theme" role="group" aria-label="Thème">
+                                    <button type="button" data-theme-choice="light" aria-pressed="false"><i class="bi bi-sun" aria-hidden="true"></i> Clair</button>
+                                    <button type="button" data-theme-choice="dark" aria-pressed="false"><i class="bi bi-moon-stars" aria-hidden="true"></i> Sombre</button>
+                                    <button type="button" data-theme-choice="system" aria-pressed="false"><i class="bi bi-circle-half" aria-hidden="true"></i> Auto</button>
+                                </div>
                                 <a href="/logout" class="tb-dd-item tb-dd-item--danger">
                                     <span class="tb-dd-icon" aria-hidden="true"><i class="bi bi-box-arrow-right"></i></span>
                                     <span class="tb-dd-text"><strong>Déconnexion</strong></span>

@@ -403,3 +403,21 @@ document.addEventListener('DOMContentLoaded', function () {
         if (close) close.addEventListener('click', hide);
     });
 });
+
+/* Thème clair / sombre / système (mémorisé dans ce navigateur) */
+(function () {
+    var root = document.documentElement;
+    function current() { try { return localStorage.getItem('theme') || 'system'; } catch (e) { return 'system'; } }
+    function apply(choice) {
+        if (choice === 'system') { delete root.dataset.theme; } else { root.dataset.theme = choice; }
+        try { if (choice === 'system') localStorage.removeItem('theme'); else localStorage.setItem('theme', choice); } catch (e) {}
+        document.querySelectorAll('[data-theme-choice]').forEach(function (b) {
+            b.setAttribute('aria-pressed', b.dataset.themeChoice === choice ? 'true' : 'false');
+        });
+    }
+    document.addEventListener('DOMContentLoaded', function () { apply(current()); });
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-theme-choice]');
+        if (b) { e.stopPropagation(); apply(b.dataset.themeChoice); }
+    });
+})();
