@@ -60,6 +60,7 @@ Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['ba
 // --- Profil ---
 Route::get('/profile', [ProfileController::class, 'index'])->middleware(['bank.auth']);
 Route::post('/profile/password', [ProfileController::class, 'updatePassword'])->middleware(['bank.auth']);
+Route::post('/profile/alerts', [ProfileController::class, 'saveAlerts'])->middleware(['bank.auth']);
 Route::get('/profile/birth-date', [ProfileController::class, 'birthDateForm'])->middleware(['bank.auth']);
 Route::post('/profile/birth-date', [ProfileController::class, 'saveBirthDate'])->middleware(['bank.auth']);
 Route::get('/profile/professional', [ProfileController::class, 'professionalForm'])->middleware(['bank.auth']);

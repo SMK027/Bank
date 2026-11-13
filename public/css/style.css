@@ -5700,3 +5700,10 @@ select:focus-visible, input:focus-visible, textarea:focus-visible {
 .card-goal__head strong { color: var(--dark); font-variant-numeric: tabular-nums; }
 .card-goal__track { height: 6px; margin-top: 0.3rem; border-radius: 999px; background: var(--gray-lighter); overflow: hidden; }
 .card-goal__fill { height: 100%; border-radius: 999px; background: var(--chart); }
+
+/* Préférences d'alerte */
+.alerts-table th[scope="row"] { font-weight: 400; text-transform: none; letter-spacing: 0; background: none; color: var(--dark); font-size: 0.9rem; }
+.alerts-table__label { display: block; font-weight: 600; }
+.alerts-table th[scope="row"] small { color: var(--gray); font-size: 0.78rem; }
+.alerts-table input[type="checkbox"] { width: 20px; height: 20px; }
+.alerts-table__threshold { max-width: 140px; }

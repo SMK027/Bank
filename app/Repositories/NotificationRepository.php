@@ -122,6 +122,8 @@ class NotificationRepository extends Repository
         );
         $link = '/accounts/' . $account['id'];
         $this->notify($userId, 'balance_alert', $title, $body, $link);
+        // Copie par e-mail si l'utilisateur l'a demandé (la notification est déjà créée ci-dessus).
+        \App\Services\AlertService::send($userId, 'low_balance', $title, $body, $link, notifyInApp: false);
         foreach ($guardianModel->getGuardiansOf($userId) as $g) {
             $this->notify((int) $g['guardian_user_id'], 'balance_alert', $title, $body, $link);
         }

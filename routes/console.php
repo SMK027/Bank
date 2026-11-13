@@ -33,3 +33,8 @@ Schedule::command('bank:process-loan-installments')
 Schedule::command('bank:process-card-resets')
     ->monthlyOn(1, '00:05')
     ->appendOutputTo(base_path('data/card-resets-cron.log'));
+
+// Rappel des échéances de crédit à 3 jours — tous les jours à 08h00
+Schedule::command('bank:loan-due-reminders')
+    ->dailyAt('08:00')
+    ->appendOutputTo(base_path('data/loan-reminders-cron.log'));

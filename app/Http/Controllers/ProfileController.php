@@ -51,6 +51,8 @@ class ProfileController extends Controller
 
         return $this->render('profile/index', [
             'title'     => 'Mon profil',
+            'alertDefs'     => \App\Services\AlertService::ALERTS,
+            'alertSettings' => \App\Services\AlertService::settingsFor((int) $userId),
             'user'      => $user,
             'qrDataUri' => $qrDataUri,
         ]);
@@ -412,5 +414,16 @@ class ProfileController extends Controller
             'Cache-Control' => 'private, max-age=3600',
         ]);
     }
-}
 
+    /**
+     * Préférences d'alerte (canal application / e-mail, seuil).
+     */
+    public function saveAlerts()
+    {
+        $userId = (int) $this->getCurrentUserId();
+        \App\Services\AlertService::save($userId, (array) request()->post('alerts', []));
+        \App\Repositories\AuditLogRepository::log($userId, 'profile.alerts_update', []);
+        $this->setFlash('success', 'Préférences d\'alerte enregistrées.');
+        $this->redirect('/profile#alertes');
+    }
+}

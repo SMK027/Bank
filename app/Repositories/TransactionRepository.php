@@ -163,7 +163,11 @@ class TransactionRepository extends Repository
         if ($checkId !== null) {
             $row['check_id'] = $checkId;
         }
-        return $this->create($row);
+        $id = $this->create($row);
+
+        \App\Services\AlertService::afterTransaction($account, $type, $amount, $category, $comment, $userId, $scheduledAt);
+
+        return $id;
     }
 
     public static function isPending(array $transaction): bool

@@ -109,6 +109,55 @@
 </div>
 
 <!-- Section profil professionnel -->
+<section class="card mt-3" id="alertes" aria-labelledby="alerts-title">
+    <div class="card-header">
+        <h3 id="alerts-title"><i class="bi bi-bell" aria-hidden="true"></i> Alertes</h3>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="/profile/alerts">
+            @csrf
+            <div class="table-responsive">
+                <table class="table alerts-table">
+                    <thead>
+                        <tr><th scope="col">Alerte</th><th scope="col" class="text-center">Application</th><th scope="col" class="text-center">E-mail</th><th scope="col">Seuil</th></tr>
+                    </thead>
+                    <tbody>
+                    @foreach ($alertDefs as $key => $def)
+                        @php $cur = $alertSettings[$key]; @endphp
+                        <tr>
+                            <th scope="row">
+                                <span class="alerts-table__label">{{ $def['label'] }}</span>
+                                <small>{{ $def['description'] }}</small>
+                            </th>
+                            <td class="text-center">
+                                <input type="checkbox" name="alerts[{{ $key }}][in_app]" value="1" @checked($cur['in_app'])
+                                       @disabled(!empty($def['in_app_locked'])) aria-label="{{ $def['label'] }} : notification dans l'application">
+                                @if (!empty($def['in_app_locked']))<input type="hidden" name="alerts[{{ $key }}][in_app]" value="1">@endif
+                            </td>
+                            <td class="text-center">
+                                <input type="checkbox" name="alerts[{{ $key }}][email]" value="1" @checked($cur['email'])
+                                       aria-label="{{ $def['label'] }} : e-mail">
+                            </td>
+                            <td>
+                                @if ($def['threshold'])
+                                    <label class="sr-only" for="alert-th-{{ $key }}">Seuil pour {{ $def['label'] }}</label>
+                                    <input type="number" id="alert-th-{{ $key }}" name="alerts[{{ $key }}][threshold]" min="0.01" step="0.01" inputmode="decimal"
+                                           class="form-control form-control-sm alerts-table__threshold" placeholder="Ex : 200" value="{{ $cur['threshold'] ?? '' }}">
+                                @else
+                                    <span class="text-muted">—</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <p class="text-muted text-small">Les e-mails partent à {{ $user['email'] }}. L'alerte « dépense importante » reste inactive tant qu'aucun seuil n'est saisi.</p>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> Enregistrer mes alertes</button>
+        </form>
+    </div>
+</section>
+
 <div class="card" style="margin-top:1.5rem;">
     <div class="card-header">
         <h3><i class="bi bi-briefcase"></i> Statut professionnel</h3>
