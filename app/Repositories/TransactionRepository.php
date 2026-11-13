@@ -401,14 +401,22 @@ class TransactionRepository extends Repository
         }
         $ids = array_values(array_map('intval', $accountIds));
         $ph  = implode(',', array_fill(0, count($ids), '?'));
-        $sql = "SELECT category, SUM(amount) AS total
-                FROM `{$this->table}`
-                WHERE account_id IN ($ph)
-                  AND type = 'expense'
-                  AND (scheduled_at IS NULL OR scheduled_at <= CURRENT_TIMESTAMP)
-                  AND DATE_FORMAT(created_at, '%Y-%m') = ?
-                  AND excluded_from_budget = 0
-                GROUP BY category
+        // Les virements entre deux comptes du même titulaire ne sont pas des
+        // dépenses : l'argent reste chez lui.
+        $sql = "SELECT t.category, SUM(t.amount) AS total
+                FROM `{$this->table}` t
+                WHERE t.account_id IN ($ph)
+                  AND t.type = 'expense'
+                  AND (t.scheduled_at IS NULL OR t.scheduled_at <= CURRENT_TIMESTAMP)
+                  AND DATE_FORMAT(t.created_at, '%Y-%m') = ?
+                  AND t.excluded_from_budget = 0
+                  AND NOT EXISTS (
+                      SELECT 1 FROM transfers tr
+                      JOIN accounts fa ON fa.id = tr.from_account_id
+                      JOIN accounts ta ON ta.id = tr.to_account_id
+                      WHERE tr.debit_tx_id = t.id AND fa.user_id = ta.user_id
+                  )
+                GROUP BY t.category
                 ORDER BY total DESC";
         $params = array_merge($ids, [$yearMonth]);
         $stmt   = $this->getPdo()->prepare($sql);
