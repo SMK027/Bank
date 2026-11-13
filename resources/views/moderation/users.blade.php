@@ -57,7 +57,7 @@
                         <tr style="{!! $rowStyle !!}">
                             <td class="text-muted text-small">#{!! (int) $user['id'] !!}</td>
                             <td>
-                                <span class="font-bold">{{ $user['username'] }}</span>
+                                <a href="/moderation/users/{{ (int) $user['id'] }}" class="font-bold" title="Ouvrir la fiche">{{ $user['username'] }}</a>
                                 @if ($isSelf)
                                     <span class="badge badge-primary" style="margin-left:0.35rem">Vous</span>
                                 @endif

@@ -5759,3 +5759,30 @@ select:focus-visible, input:focus-visible, textarea:focus-visible {
 .kpi__spark { position: absolute; right: 1rem; top: 1rem; display: flex; align-items: flex-end; gap: 2px; width: 84px; height: 34px; }
 .kpi__spark span { flex: 1; min-height: 2px; border-radius: 2px 2px 0 0; background: var(--chart); opacity: 0.75; }
 .kpi__spark span:last-child { opacity: 1; }
+
+/* Fiche utilisateur (modération) */
+.breadcrumb-lite { margin-bottom: 0.75rem; font-size: 0.85rem; }
+.user-sheet { margin-bottom: 1rem; }
+.user-sheet__head { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.user-sheet__avatar { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: linear-gradient(135deg, #748ffc, #5f3dc4); color: #fff; font-size: 1.4rem; font-weight: 700; }
+.user-sheet__id { flex: 1; min-width: 240px; }
+.user-sheet__id h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; font-size: 1.4rem; }
+.user-sheet__id p { margin: 0.2rem 0 0; color: var(--gray); font-size: 0.88rem; }
+.user-sheet__totals { display: flex; gap: 1.25rem; margin: 0; }
+.user-sheet__totals dt { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gray); }
+.user-sheet__totals dd { margin: 0; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.user-sheet__actions { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.75rem 1.25rem; border-top: 1px solid var(--gray-light); background: var(--mod-soft); }
+.user-sheet__actions form { margin: 0; }
+.user-sheet__suspend { display: flex; gap: 0.3rem; align-items: center; }
+.user-sheet__suspend .form-control { width: auto; }
+.user-sheet__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.user-sheet__grid .card { margin: 0; }
+.user-sheet__wide { grid-column: 1 / -1; }
+.mini-list { list-style: none; margin: 0; padding: 0; }
+.mini-list li { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0; border-bottom: 1px solid var(--gray-lighter); font-size: 0.88rem; }
+.mini-list li:last-child { border-bottom: 0; }
+.mini-list li > span:not(.badge), .mini-list li > a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nowrap { white-space: nowrap; }
+@media (max-width: 860px) { .user-sheet__grid { grid-template-columns: 1fr; } }
+.user-sheet__grid .card-header h3 { display: flex; align-items: center; gap: 0.5rem; font-size: 1rem; margin: 0; }
+.user-sheet__grid .card-header h3 > .bi { color: var(--primary); }

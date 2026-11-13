@@ -19,6 +19,7 @@ use App\Http\Controllers\MessageController;
 use App\Http\Controllers\ModerationController;
 use App\Http\Controllers\ModerationLoanController;
 use App\Http\Controllers\ModerationOverdraftController;
+use App\Http\Controllers\ModerationUserController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentRequestController;
 use App\Http\Controllers\PosController;
@@ -178,6 +179,7 @@ Route::get('/supervisor/bypass/replay', [SupervisorController::class, 'bypassRep
 Route::get('/moderation/transfers', [ModerationController::class, 'transfers'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/transfers/{id}/cancel', [ModerationController::class, 'cancelTransfer'])->middleware(['bank.auth', 'moderator']);
 Route::get('/moderation/users', [ModerationController::class, 'users'])->middleware(['bank.auth', 'moderator']);
+Route::get('/moderation/users/{id}', [ModerationUserController::class, 'show'])->whereNumber('id')->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/users/{id}/role', [ModerationController::class, 'setRole'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/users/{id}/control/start', [ModerationController::class, 'startUserControl'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/users/control/stop', [ModerationController::class, 'stopUserControl'])->middleware(['bank.auth', 'moderator']);
