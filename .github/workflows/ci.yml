@@ -58,6 +58,14 @@ jobs:
           path: ~/.composer/cache/files
           key: composer-${{ hashFiles('composer.lock') }}
 
+      # Le schéma de référence (database/schema/mariadb-schema.sql) est chargé par
+      # Laravel via le client en ligne de commande `mariadb`, absent du runner.
+      - name: Client MariaDB
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mariadb-client >/dev/null
+          mariadb --version
+
       - name: Dépendances
         run: composer install --no-interaction --no-progress --prefer-dist
 
