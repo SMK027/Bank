@@ -32,6 +32,14 @@ abstract class Controller
     }
 
     /**
+     * Interrompt la requête en rendant une vue (depuis une méthode utilitaire).
+     */
+    protected function abortWithView(string $view, array $data = [], int $status = 200): never
+    {
+        throw new HttpResponseException(response($this->render($view, $data), $status));
+    }
+
+    /**
      * Interrompt la requête par une redirection.
      */
     protected function redirect(string $url): never

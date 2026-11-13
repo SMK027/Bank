@@ -286,26 +286,26 @@
     @if (is_authenticated())
     <!-- Barre de navigation inférieure (visible uniquement sur mobile ≤ 768px) -->
     <nav class="bottom-nav" aria-label="Navigation principale mobile">
-        <a href="/dashboard" class="bottom-nav-item {!! str_starts_with($_SERVER['REQUEST_URI'] ?? '', '/dashboard') ? 'active' : '' !!}">
+        <a href="/dashboard" class="bottom-nav-item {!! str_starts_with(request()->getRequestUri(), '/dashboard') ? 'active' : '' !!}">
             <i class="bi bi-speedometer2"></i>
             <span>Tableau de bord</span>
         </a>
-        <a href="/accounts/create" class="bottom-nav-item {!! str_starts_with($_SERVER['REQUEST_URI'] ?? '', '/accounts/create') ? 'active' : '' !!}">
+        <a href="/accounts/create" class="bottom-nav-item {!! str_starts_with(request()->getRequestUri(), '/accounts/create') ? 'active' : '' !!}">
             <i class="bi bi-plus-circle"></i>
             <span>Compte</span>
         </a>
-        <a href="/transfers/create" class="bottom-nav-item {!! str_starts_with($_SERVER['REQUEST_URI'] ?? '', '/transfers') ? 'active' : '' !!}">
+        <a href="/transfers/create" class="bottom-nav-item {!! str_starts_with(request()->getRequestUri(), '/transfers') ? 'active' : '' !!}">
             <i class="bi bi-arrow-left-right"></i>
             <span>Virement</span>
         </a>
-        <a href="/notifications" class="bottom-nav-item {!! str_starts_with($_SERVER['REQUEST_URI'] ?? '', '/notifications') ? 'active' : '' !!}" style="position:relative;">
+        <a href="/notifications" class="bottom-nav-item {!! str_starts_with(request()->getRequestUri(), '/notifications') ? 'active' : '' !!}" style="position:relative;">
             <i class="bi bi-bell{!! $__unreadNotifs > 0 ? '-fill' : '' !!}"></i>
             @if ($__unreadNotifs > 0)
                 <span class="notif-badge">{!! $__unreadNotifs > 99 ? '99+' : $__unreadNotifs !!}</span>
             @endif
             <span>Alertes</span>
         </a>
-        <a href="/profile" class="bottom-nav-item {!! str_starts_with($_SERVER['REQUEST_URI'] ?? '', '/profile') ? 'active' : '' !!}">
+        <a href="/profile" class="bottom-nav-item {!! str_starts_with(request()->getRequestUri(), '/profile') ? 'active' : '' !!}">
             <i class="bi bi-person-circle"></i>
             <span>Profil</span>
         </a>

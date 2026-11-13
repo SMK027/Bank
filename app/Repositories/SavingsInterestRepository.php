@@ -99,7 +99,7 @@ class SavingsInterestRepository extends Repository
         int         $accountId,
         int         $year,
         float       $rate,
-        Transaction $txModel,
+        TransactionRepository $txModel,
         array       $rateSegments = []
     ): float {
         $yearStartDate = sprintf('%04d-01-01', $year);
@@ -153,7 +153,7 @@ class SavingsInterestRepository extends Repository
     public static function calculateAccrued(
         int         $accountId,
         float       $rate,
-        Transaction $txModel,
+        TransactionRepository $txModel,
         array       $rateSegments = []
     ): float {
         $year          = (int) date('Y');

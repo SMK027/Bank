@@ -29,12 +29,12 @@ class CurrencyConverter
     /** Timeout HTTP en secondes (court : ne pas bloquer la requête utilisateur). */
     private const HTTP_TIMEOUT = 4;
 
-    private ExchangeRate $rateModel;
+    private ExchangeRateRepository $rateModel;
 
     /** @var callable|null Fonction injectable pour récupérer les taux (tests). */
     private $fetcher = null;
 
-    public function __construct(?ExchangeRate $rateModel = null, ?callable $fetcher = null)
+    public function __construct(?ExchangeRateRepository $rateModel = null, ?callable $fetcher = null)
     {
         $this->rateModel = $rateModel ?? new ExchangeRateRepository();
         $this->fetcher   = $fetcher;

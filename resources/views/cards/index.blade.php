@@ -10,8 +10,7 @@
 /** @var array $monthlySpentById */
 /** @var bool $isModerator */
 
-$justCreated = $_SESSION['card_just_created'] ?? null;
-unset($_SESSION['card_just_created']);
+$justCreated = session()->pull('card_just_created');
 @endphp
 <div class="page-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
     <h1><i class="bi bi-credit-card-2-front"></i> Mes cartes bancaires</h1>
@@ -540,7 +539,7 @@ unset($_SESSION['card_just_created']);
 <script>
 (function () {
     const overlay  = document.getElementById('cardModalOverlay');
-    const csrfToken = {!! json_encode(\App\Core\CSRF::generate()) !!};
+    const csrfToken = {!! json_encode(csrf_token()) !!};
 
     const eligibleAccounts = {!! json_encode(array_map(fn($a) => [
         'id'       => (int) $a['id'],
@@ -753,7 +752,7 @@ unset($_SESSION['card_just_created']);
     var qrSvgEl       = document.getElementById('qrSvgContainer');
     var qrTitle       = document.getElementById('qrModalTitle');
     var qrSub         = document.getElementById('qrModalSub');
-    var csrfToken     = {!! json_encode(\App\Core\CSRF::generate()) !!};
+    var csrfToken     = {!! json_encode(csrf_token()) !!};
 
     if (!qrOverlay) return;
 

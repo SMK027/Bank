@@ -288,7 +288,7 @@
     $eventEconomySummary = (new \App\Repositories\EventAccountUpgradeRepository())->getEventEconomySummary((int) $account['id']);
     $eventOverdraftLimit = (new \App\Repositories\EventAccountUpgradeRepository())->getEventOverdraftLimit((int) $account['id']);
     $eventActiveBoost = (new \App\Repositories\EventAccountUpgradeRepository())->getActiveBoost((int) $account['id']);
-    $eventDevModeBypassUrl = '/supervisor/bypass?feature=' . urlencode(\App\Controllers\SupervisorController::EVENT_TYCOON_DEV_MODE_KEY) . '&redirect=' . urlencode($_SERVER['REQUEST_URI'] ?? '/accounts/' . (int) $account['id']);
+    $eventDevModeBypassUrl = '/supervisor/bypass?feature=' . urlencode(\App\Http\Controllers\SupervisorController::EVENT_TYCOON_DEV_MODE_KEY) . '&redirect=' . urlencode(request()->getRequestUri());
 @endphp
 <div class="card mb-3" style="border-left:4px solid #0f766e;background:linear-gradient(135deg, rgba(15,118,110,0.08), rgba(16,185,129,0.04));">
     <div class="card-header" style="background:transparent;border-bottom:1px solid rgba(15,118,110,0.15);">

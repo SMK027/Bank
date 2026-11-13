@@ -36,7 +36,7 @@
                         </label>
                         <input type="date" id="date_from" name="date_from"
                                class="form-control"
-                               value="{{ $_GET['date_from'] ?? date('Y-m-01') }}"
+                               value="{{ request()->query('date_from') ?? date('Y-m-01') }}"
                                max="{!! date('Y-m-d') !!}"
                                required>
                     </div>
@@ -46,7 +46,7 @@
                         </label>
                         <input type="date" id="date_to" name="date_to"
                                class="form-control"
-                               value="{{ $_GET['date_to'] ?? date('Y-m-d') }}"
+                               value="{{ request()->query('date_to') ?? date('Y-m-d') }}"
                                max="{!! date('Y-m-d') !!}"
                                required>
                     </div>
