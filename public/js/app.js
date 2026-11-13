@@ -300,3 +300,106 @@ document.addEventListener('click', function (e) {
 document.addEventListener('close', function (e) {
     if (e.target.tagName === 'DIALOG' && e.target._opener) e.target._opener.focus();
 }, true);
+
+/* ───────────────────────────────────────────────────────────
+   Confirmations : remplace les confirm() natifs des attributs
+   onclick / onsubmit="return confirm('…')" par une fenêtre de
+   l'application, sans modifier les vues.
+   ─────────────────────────────────────────────────────────── */
+(function () {
+    var DESTRUCTIVE = /supprim|désactiv|révoqu|annul|bann|suspend|gel|clôtur|retir|résili|refus|opposition|masquer|rejet/i;
+    var dialog;
+
+    function ensureDialog() {
+        if (dialog) return dialog;
+        dialog = document.createElement('dialog');
+        dialog.className = 'sheet confirm-sheet';
+        dialog.setAttribute('aria-labelledby', 'confirm-sheet-title');
+        dialog.setAttribute('aria-describedby', 'confirm-sheet-msg');
+        dialog.innerHTML =
+            '<div class="card card-static sheet__card">' +
+            '<div class="card-body">' +
+            '<div class="confirm-sheet__icon" aria-hidden="true"><i class="bi bi-question-lg"></i></div>' +
+            '<h3 id="confirm-sheet-title">Confirmer l’action</h3>' +
+            '<p id="confirm-sheet-msg"></p>' +
+            '<div class="confirm-sheet__actions">' +
+            '<button type="button" class="btn btn-outline" value="cancel">Annuler</button>' +
+            '<button type="button" class="btn btn-primary" value="ok">Confirmer</button>' +
+            '</div></div></div>';
+        document.body.appendChild(dialog);
+        return dialog;
+    }
+
+    function ask(message) {
+        return new Promise(function (resolve) {
+            var d = ensureDialog();
+            var danger = DESTRUCTIVE.test(message);
+            d.classList.toggle('is-danger', danger);
+            d.querySelector('#confirm-sheet-msg').textContent = message;
+            d.querySelector('.confirm-sheet__icon i').className = danger ? 'bi bi-exclamation-triangle' : 'bi bi-question-lg';
+            var ok = d.querySelector('[value=ok]');
+            ok.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
+            var done = function (v) { d.close(); resolve(v); };
+            d.querySelector('[value=cancel]').onclick = function () { done(false); };
+            ok.onclick = function () { done(true); };
+            d.oncancel = function () { resolve(false); };
+            d.showModal();
+            // Action destructrice : le focus initial va sur « Annuler ».
+            (danger ? d.querySelector('[value=cancel]') : ok).focus();
+        });
+    }
+    window.askConfirm = ask;
+
+    // Exécute le gestionnaire inline avec un confirm() espion pour lire son message.
+    function readMessage(handler, el, ev) {
+        var native = window.confirm, msg = null;
+        window.confirm = function (m) { msg = String(m); return false; };
+        try { handler.call(el, ev); } catch (err) { /* ignore */ }
+        window.confirm = native;
+        return msg;
+    }
+    function replay(fn) {
+        var native = window.confirm;
+        window.confirm = function () { return true; };
+        try { fn(); } finally { window.confirm = native; }
+    }
+    var isConfirmHandler = function (attr) { return attr && /^\s*return confirm\(/.test(attr); };
+
+    document.addEventListener('click', function (e) {
+        var el = e.target.closest('[onclick]');
+        if (!el || !isConfirmHandler(el.getAttribute('onclick')) || el.disabled) return;
+        var msg = readMessage(el.onclick, el, e);
+        if (msg === null) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        ask(msg).then(function (yes) { if (yes) replay(function () { el.click(); }); });
+    }, true);
+
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (!isConfirmHandler(form.getAttribute('onsubmit')) || form.dataset.confirmed === '1') return;
+        var msg = readMessage(form.onsubmit, form, e);
+        if (msg === null) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        var submitter = e.submitter || null;
+        ask(msg).then(function (yes) {
+            if (!yes) return;
+            form.dataset.confirmed = '1';
+            replay(function () { form.requestSubmit(submitter); });
+            delete form.dataset.confirmed;
+        });
+    }, true);
+})();
+
+/* Toasts serveur (messages flash de succès / information) : disparition auto. */
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.toast[data-autohide]').forEach(function (t) {
+        var hide = function () { t.classList.add('is-leaving'); setTimeout(function () { t.remove(); }, 250); };
+        var timer = setTimeout(hide, 5000);
+        t.addEventListener('mouseenter', function () { clearTimeout(timer); });
+        t.addEventListener('mouseleave', function () { timer = setTimeout(hide, 2500); });
+        var close = t.querySelector('.toast__close');
+        if (close) close.addEventListener('click', hide);
+    });
+});
