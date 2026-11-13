@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   app:
     build: .
@@ -9,6 +7,10 @@ services:
     volumes:
       - .:/var/www/html
       - /var/www/html/vendor
+      # Masque les fichiers MariaDB (./data/mysql, monté dans le service db) :
+      # sans cela, le « chown -R www-data data » de l'entrypoint les rend
+      # illisibles par MariaDB (errno 13 « Permission denied »).
+      - /var/www/html/data/mysql
     depends_on:
       db:
         condition: service_healthy
@@ -17,7 +19,9 @@ services:
       - APP_DEBUG=true
       - APP_ENV=local
       # Clés de développement uniquement — ne jamais réutiliser en production.
-      - APP_KEY=${APP_KEY:-base64:ZGV2LW9ubHkta2V5LWJhbmthcHAtbG9jYWwtMDAwMDA=}
+      # DEV_APP_KEY (et non APP_KEY) : un .env hérité de l'ancienne version peut
+      # contenir une APP_KEY hexadécimale, refusée par l'entrypoint (base64: requis).
+      - APP_KEY=${DEV_APP_KEY:-base64:ZGV2LW9ubHkta2V5LWJhbmthcHAtbG9jYWwtMDAwMDA=}
       - JWT_SECRET=${JWT_SECRET:-dev-only-jwt-secret-bankapp-local-000000}
       - DB_CONNECTION=mariadb
       - DB_HOST=db
