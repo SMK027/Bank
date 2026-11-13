@@ -16,7 +16,7 @@ use chillerlan\QRCode\QROptions;
 /**
  * Gestion des cartes bancaires de l'utilisateur (côté UI).
  * Les paiements via carte (débit/crédit) sont exposés par
- * App\Controllers\Api\PaymentApiController.
+ * App\Http\Controllers\Api\PaymentApiController.
  */
 class CardController extends Controller
 {

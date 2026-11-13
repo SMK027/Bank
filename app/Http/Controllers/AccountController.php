@@ -856,7 +856,7 @@ class AccountController extends Controller
             'accountCards'           => $accountCards,
             'txCards'                => $txCards,
             // Sync avec TransactionController::CARD_REQUIRED_SINCE
-            'cardRequiredSince'      => \App\Controllers\TransactionController::CARD_REQUIRED_SINCE,
+            'cardRequiredSince'      => \App\Http\Controllers\TransactionController::CARD_REQUIRED_SINCE,
             // Autorisation de dépassement de découvert active (null si aucune)
             'overdraftAuthorization' => (new OverdraftAuthorizationRepository())->getActiveForAccount($accountId),
             // Chéquiers actifs du compte (pour le formulaire de dépense par chèque)
