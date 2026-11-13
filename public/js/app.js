@@ -358,14 +358,17 @@ document.addEventListener('close', function (e) {
         window.confirm = native;
         return msg;
     }
+    var replaying = false;
     function replay(fn) {
         var native = window.confirm;
         window.confirm = function () { return true; };
-        try { fn(); } finally { window.confirm = native; }
+        replaying = true; // le clic / la soumission rejoués ne doivent pas être réinterceptés
+        try { fn(); } finally { window.confirm = native; replaying = false; }
     }
     var isConfirmHandler = function (attr) { return attr && /^\s*return confirm\(/.test(attr); };
 
     document.addEventListener('click', function (e) {
+        if (replaying) return;
         var el = e.target.closest('[onclick]');
         if (!el || !isConfirmHandler(el.getAttribute('onclick')) || el.disabled) return;
         var msg = readMessage(el.onclick, el, e);
@@ -377,7 +380,7 @@ document.addEventListener('close', function (e) {
 
     document.addEventListener('submit', function (e) {
         var form = e.target;
-        if (!isConfirmHandler(form.getAttribute('onsubmit')) || form.dataset.confirmed === '1') return;
+        if (replaying || !isConfirmHandler(form.getAttribute('onsubmit')) || form.dataset.confirmed === '1') return;
         var msg = readMessage(form.onsubmit, form, e);
         if (msg === null) return;
         e.preventDefault();
