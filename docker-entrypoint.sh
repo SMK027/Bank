@@ -47,6 +47,15 @@ esac
 
 cd /var/www/html
 
+# ── Dépendances PHP ───────────────────────────────────────────────────────
+# Le code est monté depuis l'hôte (docker-compose : .:/var/www/html) : le
+# vendor/ de l'hôte masque celui de l'image et peut correspondre à une ancienne
+# version. On l'aligne sur composer.lock (rapide s'il est déjà à jour), puis on
+# régénère le cache de découverte des paquets.
+rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
+composer install --no-dev --optimize-autoloader --no-interaction --no-progress --no-scripts
+php artisan package:discover --ansi >/dev/null
+
 # ── Droits d'écriture (volumes montés en développement) ───────────────────
 mkdir -p data storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
 chown -R www-data:www-data data storage bootstrap/cache
