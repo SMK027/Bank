@@ -27,6 +27,7 @@ use App\Repositories\CheckbookRepository;
 use App\Repositories\OverdraftAuthorizationRepository;
 use App\Repositories\SupervisorRepository;
 use App\Repositories\UserRepository;
+use Illuminate\Support\Facades\DB;
 
 class AccountController extends Controller
 {
@@ -1009,6 +1010,47 @@ class AccountController extends Controller
     }
 
     /**
+     * Après un transfert de propriété, annule les virements programmés et
+     * récurrents créés par l'ancien titulaire qui impliquent ce compte : il ne
+     * doit plus alimenter (ni prélever) un compte qui ne lui appartient plus.
+     * Retourne la liste des opérations annulées (pour le journal d'audit).
+     */
+    private function cancelPreviousOwnerSchedules(int $accountId, int $oldOwnerId): array
+    {
+        return DB::transaction(function () use ($accountId, $oldOwnerId) {
+            $involving = fn ($q) => $q->where('from_account_id', $accountId)->orWhere('to_account_id', $accountId);
+
+            $scheduled = DB::table('transfers')
+                ->where('user_id', $oldOwnerId)
+                ->where('status', \App\Repositories\TransferRepository::STATUS_SCHEDULED)
+                ->where($involving)
+                ->get(['id', 'debit_tx_id', 'credit_tx_id']);
+            foreach ($scheduled as $t) {
+                // Opérations encore en attente : on les retire. La clé étrangère
+                // supprime aussi la ligne du virement (comme lorsqu'un utilisateur
+                // supprime une opération programmée) ; l'audit en garde la trace.
+                DB::table('transactions')
+                    ->whereIn('id', array_filter([(int) $t->debit_tx_id, (int) $t->credit_tx_id]))
+                    ->whereNotNull('scheduled_at')
+                    ->delete();
+            }
+
+            $recurringIds = DB::table('recurring_transfers')
+                ->where('user_id', $oldOwnerId)
+                ->where('status', RecurringTransferRepository::STATUS_ACTIVE)
+                ->where($involving)
+                ->pluck('id')->all();
+            DB::table('recurring_transfers')->whereIn('id', $recurringIds)
+                ->update(['status' => RecurringTransferRepository::STATUS_CANCELLED, 'updated_at' => now()]);
+
+            return [
+                'scheduled_transfers' => $scheduled->pluck('id')->all(),
+                'recurring_transfers' => $recurringIds,
+            ];
+        });
+    }
+
+    /**
      * Parse et valide le jour préféré de débit différé (1-28 ou null).
      */
     private function parseDeferredDebitDay(?string $value, array $account): ?int
@@ -1262,6 +1304,9 @@ class AccountController extends Controller
         $newOwnerId = (int) $targetUser['id'];
 
         if ($this->accountModel->transferOwnership($accountId, $newOwnerId)) {
+            $cancelled    = $this->cancelPreviousOwnerSchedules($accountId, $oldOwnerId);
+            $cancelledOps = count($cancelled['scheduled_transfers']) + count($cancelled['recurring_transfers']);
+
             AuditLogRepository::log(
                 $userId,
                 AuditLogRepository::ACTION_ACCOUNT_TRANSFER,
@@ -1270,6 +1315,7 @@ class AccountController extends Controller
                     'old_owner_id'       => $oldOwnerId,
                     'new_owner_id'       => $newOwnerId,
                     'new_owner_username' => $targetUser['username'],
+                    'cancelled_schedules' => $cancelled,
                 ],
                 targetUserId: $newOwnerId,
                 targetAccountId: $accountId
@@ -1285,9 +1331,12 @@ class AccountController extends Controller
             );
 
             $this->setFlash('success', sprintf(
-                'Le compte « %s » et ses moyens de paiement (cartes et chéquiers) ont été transférés à %s avec succès.',
+                'Le compte « %s » et ses moyens de paiement (cartes et chéquiers) ont été transférés à %s avec succès.%s',
                 $account['name'],
-                $targetUser['username']
+                $targetUser['username'],
+                $cancelledOps > 0
+                    ? sprintf(' %d virement(s) programmé(s) ou récurrent(s) de l\'ancien titulaire impliquant ce compte ont été annulés.', $cancelledOps)
+                    : ''
             ));
 
             if ($isModerator && !$isOwner) {
