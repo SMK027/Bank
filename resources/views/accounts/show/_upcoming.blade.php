@@ -233,163 +233,120 @@
             @endif
 
             @if (!empty($pendingDeferredDebits))
-            <!-- Encours — Débits différés -->
-            <h4 style="margin-bottom:0.6rem;margin-top:1rem;font-size:0.95rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;">
-                <i class="bi bi-credit-card"></i> Encours
-                <span class="badge badge-secondary">{!! count($pendingDeferredDebits) !!}</span>
-                @php
-                    $totalEncours = 0;
-                    foreach ($pendingDeferredDebits as $dd) $totalEncours += (float) $dd['amount'];
-                
-@endphp
-                <span style="font-size:0.8rem;font-weight:400;color:var(--danger);margin-left:0.4rem;">
-                    Total : {!! fmt_amount_smart($totalEncours) !!} {{ $account['currency'] }}
-                </span>
-            </h4>
+            <!-- Encours : opérations carte à débit différé -->
             @php
-                // Regroupement des débits différés par période (mois/année de la fin de période)
+                $totalEncours = array_sum(array_map(fn ($d) => (float) $d['amount'], $pendingDeferredDebits));
                 $deferredGroups = [];
                 foreach ($pendingDeferredDebits as $dd) {
-                    $key = date('Y-m', strtotime($dd['period_end_date']));
-                    $deferredGroups[$key][] = $dd;
+                    $deferredGroups[$dd['period_end_date']][] = $dd;
                 }
                 ksort($deferredGroups);
-                $frenchMonths = [
-                    '01' => 'Janvier', '02' => 'Février', '03' => 'Mars', '04' => 'Avril',
-                    '05' => 'Mai',     '06' => 'Juin',    '07' => 'Juillet', '08' => 'Août',
-                    '09' => 'Septembre','10' => 'Octobre','11' => 'Novembre','12' => 'Décembre',
-                ];
-            
-@endphp
-            @foreach ($deferredGroups as $groupKey => $groupItems)
-                @php
-                    [$gYear, $gMonth] = explode('-', $groupKey);
-                    $groupLabel = $frenchMonths[$gMonth] . ' ' . $gYear;
-                    $groupTotal = 0;
-                    foreach ($groupItems as $gi) $groupTotal += (float) $gi['amount'];
-                
-@endphp
-                <h5 style="margin:0.75rem 0 0.4rem;font-size:0.85rem;color:var(--text-muted);font-weight:600;display:flex;align-items:center;gap:0.4rem;">
-                    <i class="bi bi-calendar3"></i>
-                    <span>{{ $groupLabel }}</span>
-                    <span class="badge badge-secondary">{!! count($groupItems) !!}</span>
-                    <span style="font-weight:400;color:var(--danger);">
-                        Total : {!! fmt_amount_smart($groupTotal) !!} {{ $account['currency'] }}
-                    </span>
-                </h5>
-            <div class="table-responsive mb-125">
-                <table class="table dd-table" id="deferred-debits-table-{{ $groupKey }}">
-                    <thead>
-                        <tr>
-                            <th>Date opération</th>
-                            <th>Fin de période</th>
-                            <th>Catégorie</th>
-                            <th>Par</th>
-                            <th>Commentaire</th>
-                            <th class="text-right">Montant</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
+            @endphp
+            <div class="up-encours">
+                <div class="up-encours__head">
+                    <div>
+                        <h4><i class="bi bi-credit-card" aria-hidden="true"></i> Encours carte</h4>
+                        <p>Paiements par carte à débit différé : ils seront débités en une seule fois à la date indiquée.</p>
+                    </div>
+                    <div class="up-encours__total">
+                        <span>{{ count($pendingDeferredDebits) }} opération{{ count($pendingDeferredDebits) > 1 ? 's' : '' }}</span>
+                        <strong class="text-danger">−{!! fmt_amount_smart($totalEncours) !!} {{ $account['currency'] }}</strong>
+                    </div>
+                </div>
+
+                <div class="tx-list up-list">
+                @foreach ($deferredGroups as $periodEnd => $groupItems)
+                    @php
+                        $periodTs    = strtotime($periodEnd);
+                        $periodDue   = $periodEnd <= date('Y-m-d');
+                        $groupTotal  = array_sum(array_map(fn ($d) => (float) $d['amount'], $groupItems));
+                    @endphp
+                    <section class="tx-day {{ $periodDue ? 'up-day--overdue' : '' }}">
+                        <header class="tx-day__head">
+                            <h4>
+                                @if ($periodDue)
+                                    <i class="bi bi-hourglass-split" aria-hidden="true"></i> Échu le {{ date('d/m/Y', $periodTs) }} — débit en cours
+                                @else
+                                    Débit le {{ date('d/m/Y', $periodTs) }}
+                                @endif
+                            </h4>
+                            <span class="text-danger">−{!! fmt_amount_smart($groupTotal) !!} {{ $account['currency'] }}</span>
+                        </header>
+                        <ul class="tx-rows">
                         @foreach ($groupItems as $dd)
                             @php
-                                $isDue = $dd['period_end_date'] <= date('Y-m-d');
+                                $ddId        = (int) $dd['id'];
                                 $periodEndTs = strtotime($dd['period_end_date'] ?? '');
-                                $ddLocked = $periodEndTs && (time() - $periodEndTs) > 7 * 86400;
-                                $ddIsTpe  = str_starts_with((string) ($dd['comment'] ?? ''), '[TPE');
-                                // Les opérations TPE ne sont modifiables que par les modérateurs.
-                                if ($ddIsTpe && !is_moderator()) { $ddLocked = true; }
-                            
-@endphp
-                            <tr class="text-note">
-                                <td>
-                                    @if ($ddLocked)
-                                        <i class="bi bi-credit-card text-info"></i>
-                                        {{ date('d/m/Y H:i', strtotime($dd['operation_date'])) }}
-                                    @else
-                                    <form class="inline-flex-row" method="POST" action="/accounts/{!! (int) $account['id'] !!}/deferred-debits/{!! (int) $dd['id'] !!}/edit"
-                                         >
-                                        @csrf
-                                        <i class="bi bi-credit-card" style="color:var(--info,#3b82f6);flex-shrink:0;"></i>
-                                        <input type="text" name="operation_date"
-                                               value="{{ date('d/m/Y H:i', strtotime($dd['operation_date'])) }}"
-                                               placeholder="jj/mm/aaaa hh:mm"
-                                               style="font-size:0.78rem;padding:0.2rem 0.4rem;border:1px solid var(--border-color);border-radius:4px;background:var(--input-bg,#fff);color:var(--text-color);width:125px">
-                                        <button type="submit" class="btn btn-outline btn-sm btn-xs" title="Modifier la date d'opération">
-                                            <i class="bi bi-check-lg"></i>
-                                        </button>
-                                    </form>
-                                    @endif
-                                </td>
-                                <td>
-                                    @if ($ddLocked)
-                                        <i class="bi bi-lock" style="color:var(--text-muted);"></i>
-                                        {{ date('d/m/Y', strtotime($dd['period_end_date'])) }}
+                                $ddIsTpe     = str_starts_with((string) ($dd['comment'] ?? ''), '[TPE');
+                                $ddLocked    = ($periodEndTs && (time() - $periodEndTs) > 7 * 86400) || ($ddIsTpe && !is_moderator());
+                                $ddTitle     = trim((string) ($dd['comment'] ?? '')) !== '' ? $dd['comment'] : $dd['category'];
+                                $ddBase      = '/accounts/' . (int) $account['id'] . '/deferred-debits/' . $ddId;
+                            @endphp
+                            <li class="tx-row is-expense">
+                                <span class="tx-row__icon" aria-hidden="true"><i class="bi {{ category_icon($dd['category']) }}"></i></span>
+                                <div class="tx-row__main">
+                                    <div class="tx-row__title">{{ $ddTitle }}</div>
+                                    <div class="tx-row__meta">
+                                        <span class="badge up-kind up-kind--deferred">Débit différé</span>
+                                        <span class="up-date"><i class="bi bi-bag" aria-hidden="true"></i> payé le {{ date('d/m/Y à H\hi', strtotime($dd['operation_date'])) }}</span>
+                                        <span>{{ $dd['category'] }}</span>
+                                        @if (!empty($dd['card_last4']))
+                                            <span><i class="bi bi-credit-card-2-front" aria-hidden="true"></i> •••• {{ $dd['card_last4'] }}</span>
+                                        @endif
+                                        <span>par {{ $dd['author_name'] }}</span>
                                         @if ($ddIsTpe)
-                                            <br><small class="text-muted fs-normal" title="Opération TPE — gérée par la modération">Gérée par la modération</small>
-                                        @else
-                                            <br><small class="text-muted fs-normal" title="Verrouill&eacute; : plus de 7 jours apr&egrave;s la fin de p&eacute;riode">Verrouillé</small>
+                                            <a href="/moderation/pos-payments" class="badge badge-neutral" style="text-decoration:none;" title="Débit différé issu d'un paiement TPE — annulation réservée à la modération des paiements TPE">
+                                                <i class="bi bi-shield-lock" aria-hidden="true"></i> TPE
+                                            </a>
+                                        @elseif ($ddLocked)
+                                            <span class="badge badge-neutral" title="Plus modifiable : la période est close depuis plus de 7 jours"><i class="bi bi-lock" aria-hidden="true"></i> Verrouillé</span>
                                         @endif
-                                    @else
-                                    <form class="inline-flex-row" method="POST" action="/accounts/{!! (int) $account['id'] !!}/deferred-debits/{!! (int) $dd['id'] !!}/edit"
-                                         >
+                                    </div>
+
+                                    @unless ($ddLocked)
+                                    <form method="POST" action="{{ $ddBase }}/edit" class="tx-date-form up-dd-form" id="dd-edit-{{ $ddId }}" hidden>
                                         @csrf
-                                        @if ($isDue)
-                                            <i class="bi bi-hourglass-split" style="color:var(--danger);flex-shrink:0;"></i>
-                                        @else
-                                            <i class="bi bi-clock" style="color:var(--warning,#f59e0b);flex-shrink:0;"></i>
-                                        @endif
-                                        <input type="text" name="period_end_date"
-                                               value="{{ date('d/m/Y', strtotime($dd['period_end_date'])) }}"
-                                               placeholder="jj/mm/aaaa"
-                                               style="font-size:0.78rem;padding:0.2rem 0.4rem;border:1px solid var(--border-color);border-radius:4px;background:var(--input-bg,#fff);color:var(--text-color);width:95px">
-                                        <button type="submit" class="btn btn-outline btn-sm btn-xs" title="Modifier la date de fin de période">
-                                            <i class="bi bi-check-lg"></i>
-                                        </button>
-                                        @if ($isDue)
-                                            <br><small class="text-danger fs-normal">En attente</small>
-                                        @endif
+                                        <label>Date du paiement
+                                            <input type="text" name="operation_date" class="form-control form-control-sm" placeholder="jj/mm/aaaa hh:mm"
+                                                   value="{{ date('d/m/Y H:i', strtotime($dd['operation_date'])) }}">
+                                        </label>
+                                        <label>Date de débit (fin de période)
+                                            <input type="text" name="period_end_date" class="form-control form-control-sm" placeholder="jj/mm/aaaa"
+                                                   value="{{ date('d/m/Y', strtotime($dd['period_end_date'])) }}">
+                                        </label>
+                                        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg" aria-hidden="true"></i> Enregistrer</button>
+                                        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('dd-edit-{{ $ddId }}').hidden = true">Annuler</button>
                                     </form>
-                                    @endif
-                                </td>
-                                <td>{{ $dd['category'] }}</td>
-                                <td>
-                                    <span class="badge badge-secondary">
-                                        <i class="bi bi-person"></i> {{ $dd['author_name'] }}
-                                    </span>
-                                </td>
-                                <td>
-                                    @if (!empty($dd['card_id']))
-                                        <i class="bi bi-credit-card-2-front text-info" title="Carte associée"></i>
-                                    @endif
-                                    {!! e($dd['comment'] ?? '') ?: '<span style="color:var(--text-muted)">—</span>' !!}
-                                </td>
-                                <td class="text-right font-bold text-danger">
-                                    -{!! fmt_amount_smart((float) $dd['amount']) !!}
-                                </td>
-                                <td>
-                                    @if ($ddIsTpe)
-                                    <a href="/moderation/pos-payments" class="badge badge-secondary" style="font-size:0.7rem;text-decoration:none;" title="Débit différé issu d'un paiement TPE — annulation réservée à la page de modération des paiements TPE">
-                                        <i class="bi bi-shield-lock"></i> TPE
-                                    </a>
-                                    @elseif (!$ddLocked)
-                                    <form class="d-inline" method="POST" action="/accounts/{!! (int) $account['id'] !!}/deferred-debits/{!! (int) $dd['id'] !!}/cancel"
-                                         >
-                                        @csrf
-                                        <button type="submit" class="btn btn-outline-danger btn-sm"
-                                                onclick="return confirm('Annuler cette opération à débit différé ?')"
-                                                title="Annuler">
-                                            <i class="bi bi-x-circle"></i>
-                                        </button>
-                                    </form>
-                                    @endif
-                                </td>
-                            </tr>
+                                    @endunless
+                                </div>
+                                <div class="tx-row__amount">−{!! fmt_amount_smart((float) $dd['amount']) !!}</div>
+                                @if ($ddLocked)
+                                    <span class="tx-menu-spacer" aria-hidden="true"></span>
+                                @else
+                                    <details class="tx-menu">
+                                        <summary aria-label="Actions sur l'opération"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></summary>
+                                        <div class="tx-menu__panel" role="menu">
+                                            <button type="button" class="tx-menu__item" role="menuitem"
+                                                    onclick="document.getElementById('dd-edit-{{ $ddId }}').hidden = false; this.closest('details').open = false;">
+                                                <i class="bi bi-calendar-event" aria-hidden="true"></i> Modifier les dates
+                                            </button>
+                                            <form method="POST" action="{{ $ddBase }}/cancel">
+                                                @csrf
+                                                <button type="submit" class="tx-menu__item tx-menu__item--danger" role="menuitem"
+                                                        onclick="return confirm('Annuler cette opération à débit différé ?')">
+                                                    <i class="bi bi-x-circle" aria-hidden="true"></i> Annuler l'opération
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </details>
+                                @endif
+                            </li>
                         @endforeach
-                    </tbody>
-                </table>
+                        </ul>
+                    </section>
+                @endforeach
+                </div>
             </div>
-            @endforeach
             @endif
 
         @endif

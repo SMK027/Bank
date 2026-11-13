@@ -723,6 +723,8 @@ class AccountController extends Controller
                 $authorId = (int) ($dd['user_id'] ?? 0);
                 $author   = $this->userModel->find($authorId);
                 $dd['author_name'] = $author ? $author['username'] : 'Inconnu';
+                $card = !empty($dd['card_id']) ? $this->cardModel->find((int) $dd['card_id']) : null;
+                $dd['card_last4'] = $card['last4'] ?? null;
             }
             unset($dd);
 

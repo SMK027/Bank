@@ -5836,3 +5836,11 @@ select:focus-visible, input:focus-visible, textarea:focus-visible {
 .up-kind--check { background: rgba(18, 184, 134, 0.12); color: var(--success-dark); }
 .up-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.45rem; }
 .up-actions form { margin: 0; }
+.up-encours { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px dashed var(--gray-light); }
+.up-encours__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.5rem; }
+.up-encours__head h4 { margin: 0; font-size: 0.95rem; display: flex; align-items: center; gap: 0.4rem; }
+.up-encours__head p { margin: 0.15rem 0 0; font-size: 0.78rem; color: var(--gray); }
+.up-encours__total { text-align: right; white-space: nowrap; display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.up-encours__total span { font-size: 0.72rem; color: var(--gray); }
+.up-kind--deferred { background: rgba(28, 126, 214, 0.12); color: #1864ab; }
+.up-dd-form { margin-top: 0.5rem; }
