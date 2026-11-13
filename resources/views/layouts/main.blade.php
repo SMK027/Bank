@@ -131,6 +131,9 @@
                     </nav>
 
                     <div class="tb-actions">
+                        <button type="button" class="tb-search" data-search-open aria-haspopup="dialog" aria-keyshortcuts="Control+K">
+                            <i class="bi bi-search" aria-hidden="true"></i><span class="tb-search__label">Rechercher</span><kbd>Ctrl K</kbd>
+                        </button>
                         @foreach ([
                             ['/friends', 'bi-people', 'Amis', $__pendingFR],
                             ['/payment-requests', 'bi-send', 'Demandes d\'argent', $__pendingPR],
@@ -241,6 +244,20 @@
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/fr.js"></script>
     <script src="/js/app.js?v={!! filemtime(public_path('js/app.js')) !!}"></script>
+    @if (is_authenticated())
+    <dialog class="sheet search-sheet" id="search-dialog" aria-label="Recherche">
+        <div class="card card-static sheet__card">
+            <div class="search-sheet__field">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" id="search-input" placeholder="Rechercher une opération, un compte, une page…" autocomplete="off"
+                       role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+                <button type="button" class="sheet__close" data-close aria-label="Fermer la recherche"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            </div>
+            <div class="search-sheet__results" id="search-results" role="listbox" aria-label="Résultats"></div>
+            <div class="search-sheet__hint"><kbd>↑</kbd><kbd>↓</kbd> naviguer · <kbd>Entrée</kbd> ouvrir · <kbd>Échap</kbd> fermer</div>
+        </div>
+    </dialog>
+    @endif
     @stack('scripts')
 </body>
 </html>

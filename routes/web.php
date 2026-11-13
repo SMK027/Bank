@@ -24,6 +24,7 @@ use App\Http\Controllers\PaymentRequestController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SavingsGoalController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SavingsInterestController;
 use App\Http\Controllers\SupervisorController;
 use App\Http\Controllers\TicketController;
@@ -55,6 +56,7 @@ Route::get('/reset-password/{token}', [AuthController::class, 'resetPasswordForm
 Route::post('/reset-password/{token}', [AuthController::class, 'resetPassword']);
 
 // --- Dashboard ---
+Route::get('/search', [SearchController::class, 'search'])->middleware(['bank.auth', 'throttle:60,1']);
 Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['bank.auth']);
 
 // --- Profil ---

@@ -421,3 +421,76 @@ document.addEventListener('DOMContentLoaded', function () {
         if (b) { e.stopPropagation(); apply(b.dataset.themeChoice); }
     });
 })();
+
+/* ───────────────────────────────────────────────────────────
+   Recherche globale (Ctrl+K / ⌘K) — liste de résultats navigable au clavier
+   ─────────────────────────────────────────────────────────── */
+document.addEventListener('DOMContentLoaded', function () {
+    var dlg = document.getElementById('search-dialog');
+    if (!dlg) return;
+    var input = document.getElementById('search-input');
+    var box = document.getElementById('search-results');
+    var items = [], active = -1, timer, ctrl;
+    var esc = function (s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+
+    function open() {
+        if (dlg.open) return;
+        dlg.showModal();
+        input.select();
+        if (!input.value) render([], '');
+    }
+    function setActive(i) {
+        if (!items.length) return;
+        active = (i + items.length) % items.length;
+        items.forEach(function (el, k) { el.setAttribute('aria-selected', k === active ? 'true' : 'false'); });
+        input.setAttribute('aria-activedescendant', items[active].id);
+        items[active].scrollIntoView({ block: 'nearest' });
+    }
+    function render(groups, q) {
+        if (!q) {
+            box.innerHTML = '<p class="search-sheet__empty">Tapez au moins 2 caractères.</p>';
+        } else if (!groups.length) {
+            box.innerHTML = '<p class="search-sheet__empty">Aucun résultat pour « ' + esc(q) + ' ».</p>';
+        } else {
+            var n = 0;
+            box.innerHTML = groups.map(function (g) {
+                return '<div class="search-group" role="group" aria-label="' + esc(g.label) + '"><div class="search-group__label">' + esc(g.label) + '</div>' +
+                    g.items.map(function (it) {
+                        return '<a class="search-item" role="option" aria-selected="false" id="search-opt-' + (n++) + '" href="' + esc(it.url) + '">' +
+                            '<span class="search-item__icon" aria-hidden="true"><i class="bi ' + esc(it.icon) + '"></i></span>' +
+                            '<span class="search-item__text"><strong>' + esc(it.title) + '</strong><small>' + esc(it.sub) + '</small></span>' +
+                            (it.meta ? '<span class="search-item__meta ' + (it.tone === 'pos' ? 'text-success' : 'text-danger') + '">' + esc(it.meta) + '</span>' : '') +
+                            '</a>';
+                    }).join('') + '</div>';
+            }).join('');
+        }
+        items = Array.prototype.slice.call(box.querySelectorAll('.search-item'));
+        active = -1;
+        input.setAttribute('aria-expanded', items.length ? 'true' : 'false');
+        input.removeAttribute('aria-activedescendant');
+        if (items.length) setActive(0);
+    }
+    function query() {
+        var q = input.value.trim();
+        if (q.length < 2) { render([], ''); return; }
+        if (ctrl) ctrl.abort();
+        ctrl = new AbortController();
+        fetch('/search?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, signal: ctrl.signal })
+            .then(function (r) { return r.ok ? r.json() : { groups: [] }; })
+            .then(function (d) { render(d.groups || [], q); })
+            .catch(function () {});
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); open(); }
+    });
+    document.addEventListener('click', function (e) {
+        if (e.target.closest('[data-search-open]')) { e.preventDefault(); open(); }
+    });
+    input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(query, 180); });
+    input.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); setActive(active + 1); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
+        else if (e.key === 'Enter' && active >= 0 && items[active]) { e.preventDefault(); window.location.href = items[active].getAttribute('href'); }
+    });
+});
