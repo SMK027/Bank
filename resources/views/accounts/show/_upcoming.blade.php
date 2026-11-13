@@ -18,264 +18,217 @@
             <p class="empty-inline"><i class="bi bi-check2-circle" aria-hidden="true"></i> Aucune opération programmée.</p>
         @else
 
-            @if ($hasPendingChecks)
-            <!-- Chèques émis en attente d'encaissement -->
-            <h4 style="margin-bottom:0.6rem;font-size:0.95rem;display:flex;align-items:center;gap:0.4rem;">
-                <i class="bi bi-journal-check text-warning"></i>
-                Chèques en attente d'encaissement
-                <span class="badge" style="background:var(--warning,#f59e0b);color:#fff;font-size:0.75em;">{!! count($pendingChecks) !!}</span>
-                <a href="/checkbooks" class="text-small text-muted" style="margin-left:auto;font-weight:400;text-decoration:none;">
-                    <i class="bi bi-journal-check"></i> Gérer les chéquiers
-                </a>
-            </h4>
-            <div class="table-responsive mb-125">
-                <table class="table table-sm">
-                    <thead>
-                        <tr>
-                            <th>Chéquier</th>
-                            <th>N° chèque</th>
-                            <th>Bénéficiaire</th>
-                            <th>Montant</th>
-                            <th>Émis le</th>
-                            @if ($isOwner || $isGuardian || $isModerator)
-                            <th class="text-right">Actions</th>
-                            @endif
-                        </tr>
-                    </thead>
-                    <tbody>
-                    @foreach ($pendingChecks as $pchk)
-                    <tr>
-                        <td class="text-small">{{ $pchk['checkbook_label'] ?? '—' }}</td>
-                        <td><strong>#{!! (int) $pchk['check_number'] !!}</strong></td>
-                        <td>{{ $pchk['payee'] ?: '—' }}</td>
-                        <td style="font-weight:600;color:var(--warning,#f59e0b);">
-                            {!! number_format((float) $pchk['amount'], 2, ',', ' ') !!}&nbsp;{{ $account['currency'] }}
-                        </td>
-                        <td class="text-muted text-small">{!! date('d/m/Y', strtotime($pchk['created_at'])) !!}</td>
-                        @if ($isOwner || $isGuardian || $isModerator)
-                        <td class="text-right">
-                            <div class="btn-group btn-group-sm">
-                                <form method="POST"
-                                      action="/accounts/{!! (int) $account['id'] !!}/checks/{!! (int) $pchk['id'] !!}/confirm">
-                                    @csrf
-                                    <button type="submit" class="btn btn-outline btn-sm"
-                                            style="color:var(--success,#22c55e);border-color:var(--success,#22c55e);"
-                                            onclick="return confirm('Confirmer l\'encaissement du chèque #{!! (int) $pchk['check_number'] !!} ({!! number_format((float) $pchk['amount'], 2, ',', ' ') !!}&nbsp;{{ $account['currency'] }}) ? Le débit sera effectué immédiatement.')">
-                                        <i class="bi bi-check2-circle"></i> Encaissé
-                                    </button>
-                                </form>
-                                <form method="POST"
-                                      action="/accounts/{!! (int) $account['id'] !!}/checks/{!! (int) $pchk['id'] !!}/oppose">
-                                    @csrf
-                                    <button type="submit" class="btn btn-outline btn-sm"
-                                            style="color:var(--danger);border-color:var(--danger);"
-                                            onclick="return confirm('Mettre en opposition le chèque #{!! (int) $pchk['check_number'] !!} ? Le débit en attente sera annulé.')">
-                                        <i class="bi bi-slash-circle"></i> Opposition
-                                    </button>
-                                </form>
-                            </div>
-                        </td>
-                        @endif
-                    </tr>
-                    @endforeach
-                    </tbody>
-                </table>
-            </div>
-            @endif
 
-            @if (!empty($pendingTransactions))
-            <!-- Transactions programmées (income / expense programmés) -->
-            <h4 class="subsection-title">
-                <i class="bi bi-calendar-event"></i> Débits / Crédits programmés
-                <span class="badge badge-secondary">{!! count($pendingTransactions) !!}</span>
-            </h4>
-            <div class="table-responsive mb-125">
-                <table class="table" id="pending-tx-table">
-                    <thead>
-                        <tr>
-                            <th>Date prévue</th>
-                            <th>Type</th>
-                            <th>Catégorie</th>
-                            <th>Par</th>
-                            <th>Commentaire</th>
-                            <th class="text-right">Montant</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($pendingTransactions as $t)
-                            @php $tIsTpe = \App\Repositories\TransactionRepository::isModerationOnly($t); @endphp
-                            <tr class="text-note">
-                                <td>
-                                    <i class="bi bi-clock text-warning"></i>
-                                    {!! date('d/m/Y H:i', strtotime($t['scheduled_at'])) !!}
-                                    <br><small class="text-muted fs-normal">Créée le {!! date('d/m/Y', strtotime($t['created_at'])) !!}</small>
-                                </td>
-                                <td>
-                                    @if ($t['type'] === 'income')
-                                        <span class="badge badge-success">Entrée</span>
-                                    @else
-                                        <span class="badge badge-danger">Dépense</span>
+            @php
+                // ── Fil chronologique unique : opérations programmées, prélèvements
+                // et mensualités de crédit, regroupés par échéance. ──────────────
+                $__cur      = $account['currency'];
+                $__now      = time();
+                $__today    = strtotime('today');
+                $__loanTypes = \App\Repositories\LoanSimulationRepository::getTypes();
+                $upItems    = [];
+
+                foreach ($pendingTransactions as $t) {
+                    $isTpeLocked = \App\Repositories\TransactionRepository::isModerationOnly($t);
+                    $upItems[] = [
+                        'kind'    => 'tx',
+                        'ts'      => strtotime($t['scheduled_at']),
+                        'credit'  => $t['type'] === 'income',
+                        'amount'  => (float) $t['amount'],
+                        'icon'    => category_icon($t['category']),
+                        'title'   => trim((string) ($t['comment'] ?? '')) !== '' ? $t['comment'] : $t['category'],
+                        'kindLabel' => $t['type'] === 'income' ? 'Entrée programmée' : 'Dépense programmée',
+                        'meta'    => array_filter([
+                            $t['category'],
+                            !empty($t['author_name']) ? 'par ' . $t['author_name'] : null,
+                            'créée le ' . date('d/m/Y', strtotime($t['created_at'])),
+                        ]),
+                        'tx'      => $t,
+                        'lockBadge' => $isTpeLocked
+                            ? (str_starts_with((string) ($t['comment'] ?? ''), '[TPE') ? 'tpe' : 'moderation')
+                            : null,
+                    ];
+                }
+                foreach ($upcomingDebits as $d) {
+                    $isCredit = ($d['direction'] ?? 'debit') === 'credit';
+                    $upItems[] = [
+                        'kind'    => 'dd',
+                        'ts'      => strtotime($d['scheduled_at']),
+                        'credit'  => $isCredit,
+                        'amount'  => (float) $d['amount'],
+                        'icon'    => 'bi-bank',
+                        'title'   => trim((string) ($d['motif'] ?? '')) !== ''
+                            ? $d['motif']
+                            : ($isCredit ? 'Prélèvement reçu' : 'Prélèvement') . (!empty($d['counterparty_name']) ? ' — ' . $d['counterparty_name'] : ''),
+                        'kindLabel' => $isCredit ? 'Prélèvement à recevoir' : 'Prélèvement',
+                        'meta'    => array_filter([
+                            !empty($d['counterparty_name']) ? ($isCredit ? 'de ' : 'par ') . $d['counterparty_name'] : null,
+                            'mandat ' . $d['mandate_number'],
+                        ]),
+                    ];
+                }
+                foreach ($upcomingLoanInstallments as $inst) {
+                    $typeInfo = $__loanTypes[$inst['loan_type']] ?? null;
+                    $upItems[] = [
+                        'kind'    => 'loan',
+                        'ts'      => strtotime($inst['due_date']),
+                        'credit'  => false,
+                        'amount'  => (float) $inst['amount'],
+                        'icon'    => $typeInfo['icon'] ?? 'bi-cash-coin',
+                        'title'   => ($typeInfo['label'] ?? 'Crédit') . ' #' . (int) $inst['loan_id'],
+                        'kindLabel' => 'Mensualité de crédit',
+                        'meta'    => [],
+                        'penalty' => (float) ($inst['penalty'] ?? 0),
+                        'dateOnly' => true,
+                    ];
+                }
+                usort($upItems, fn ($x, $y) => $x['ts'] <=> $y['ts']);
+
+                // Regroupement : en retard, aujourd'hui, demain, 7 jours, puis par mois.
+                $__months = [1 => 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+                $upGroups = [];
+                foreach ($upItems as $it) {
+                    $day = strtotime(date('Y-m-d', $it['ts']));
+                    // Échéance au jour près (mensualités) ou à l'heure près (le reste).
+                    $it['overdue'] = !empty($it['dateOnly']) ? $day < $__today : $it['ts'] < $__now;
+                    if ($it['overdue'])                        { $key = 'En retard'; }
+                    elseif ($day === $__today)                 { $key = 'Aujourd\'hui'; }
+                    elseif ($day === $__today + 86400)         { $key = 'Demain'; }
+                    elseif ($day < $__today + 7 * 86400)       { $key = 'Dans les 7 prochains jours'; }
+                    else { $key = $__months[(int) date('n', $it['ts'])] . ' ' . date('Y', $it['ts']); }
+                    $upGroups[$key][] = $it;
+                }
+
+                // Totaux (opérations listées + chèques et débits différés en attente).
+                $upDebits  = array_sum(array_map(fn ($i) => $i['credit'] ? 0 : $i['amount'], $upItems))
+                           + array_sum(array_map(fn ($c) => (float) $c['amount'], $pendingChecks ?? []))
+                           + array_sum(array_map(fn ($d) => (float) $d['amount'], $pendingDeferredDebits ?? []));
+                $upCredits = array_sum(array_map(fn ($i) => $i['credit'] ? $i['amount'] : 0, $upItems));
+            @endphp
+
+            <!-- Synthèse -->
+            <div class="up-summary" role="group" aria-label="Synthèse des opérations à venir">
+                <div class="up-summary__item">
+                    <span class="up-summary__label"><i class="bi bi-arrow-up-right" aria-hidden="true"></i> Débits à venir</span>
+                    <strong class="text-danger">−{!! fmt_amount_smart($upDebits) !!} {{ $__cur }}</strong>
+                </div>
+                <div class="up-summary__item">
+                    <span class="up-summary__label"><i class="bi bi-arrow-down-left" aria-hidden="true"></i> Crédits à venir</span>
+                    <strong class="text-success">+{!! fmt_amount_smart($upCredits) !!} {{ $__cur }}</strong>
+                </div>
+                @isset($futureBalance)
+                <div class="up-summary__item">
+                    <span class="up-summary__label"><i class="bi bi-clock" aria-hidden="true"></i> Solde à venir</span>
+                    <strong class="{{ $futureBalance < 0 ? 'text-danger' : '' }}">{!! fmt_amount_smart($futureBalance) !!} {{ $__cur }}</strong>
+                </div>
+                @endisset
+            </div>
+
+            @if (!empty($upItems))
+            <div class="tx-list up-list">
+                @foreach ($upGroups as $groupLabel => $items)
+                    @php $groupNet = array_sum(array_map(fn ($i) => ($i['credit'] ? 1 : -1) * $i['amount'], $items)); @endphp
+                    <section class="tx-day {{ $items[0]['overdue'] ? 'up-day--overdue' : '' }}" aria-label="{{ $groupLabel }}">
+                        <header class="tx-day__head">
+                            <h4>@if ($items[0]['overdue'])<i class="bi bi-hourglass-split" aria-hidden="true"></i> @endif{{ $groupLabel }}</h4>
+                            <span class="{{ $groupNet >= 0 ? 'text-success' : 'text-danger' }}">{{ $groupNet >= 0 ? '+' : '−' }}{!! fmt_amount_smart(abs($groupNet)) !!} {{ $__cur }}</span>
+                        </header>
+                        <ul class="tx-rows">
+                        @foreach ($items as $it)
+                            <li class="tx-row {{ $it['credit'] ? 'is-income' : 'is-expense' }} {{ $it['overdue'] ? 'is-overdue' : '' }}">
+                                <span class="tx-row__icon" aria-hidden="true"><i class="bi {{ $it['icon'] }}"></i></span>
+                                <div class="tx-row__main">
+                                    <div class="tx-row__title">{{ $it['title'] }}</div>
+                                    <div class="tx-row__meta">
+                                        <span class="badge up-kind up-kind--{{ $it['kind'] }}">{{ $it['kindLabel'] }}</span>
+                                        <span class="up-date {{ $it['overdue'] ? 'text-danger' : '' }}">
+                                            <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                                            {{ date(!empty($it['dateOnly']) ? 'd/m/Y' : 'd/m/Y à H\hi', $it['ts']) }}
+                                        </span>
+                                        @foreach ($it['meta'] as $m)<span>{{ $m }}</span>@endforeach
+                                        @if ($it['overdue'])
+                                            <span class="badge badge-danger" title="La date est passée : l'opération sera traitée au prochain passage du traitement automatique.">En attente de traitement</span>
+                                        @endif
+                                        @if (($it['lockBadge'] ?? null) === 'tpe')
+                                            <span class="badge badge-neutral" title="Opération TPE — gérée par la modération"><i class="bi bi-shop" aria-hidden="true"></i> TPE</span>
+                                        @elseif (($it['lockBadge'] ?? null) === 'moderation')
+                                            <span class="badge badge-neutral" title="Opération de modération — non modifiable"><i class="bi bi-shield-lock" aria-hidden="true"></i> Modération</span>
+                                        @endif
+                                    </div>
+                                    @if (!empty($it['penalty']))
+                                        <div class="up-penalty"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> dont {!! fmt_amount_smart($it['penalty']) !!} {{ $__cur }} de pénalité de retard</div>
                                     @endif
-                                </td>
-                                <td>{{ $t['category'] }}</td>
-                                <td>
-                                    <span class="badge badge-secondary">
-                                        <i class="bi bi-person"></i> {{ $t['author_name'] }}
-                                    </span>
-                                </td>
-                                <td>{{ $t['comment'] ?? '' }}</td>
-                                <td class="text-right font-bold {!! $t['type'] === 'income' ? 'text-success' : 'text-danger' !!}">
-                                    {!! $t['type'] === 'income' ? '+' : '-' !!}{!! fmt_amount_smart((float) $t['amount']) !!}
-                                </td>
-                                <td>
-                                    @if ($tIsTpe)
-                                    @php $tIsTpeOp = str_starts_with((string) ($t['comment'] ?? ''), '[TPE'); @endphp
-                                    @if ($tIsTpeOp)
-                                    <span class="badge badge-secondary" style="font-size:0.7rem;" title="Opération TPE — gérée par la modération">
-                                        <i class="bi bi-shop"></i> TPE
-                                    </span>
-                                    @else
-                                    <span class="badge badge-secondary" style="font-size:0.7rem;" title="Opération de modération — non modifiable">
-                                        <i class="bi bi-shield-lock"></i> Modération
-                                    </span>
-                                    @endif
-                                    @elseif ($isModerator && !in_array((int) $t['id'], $linkedTxIds ?? []))
-                                    <form class="d-inline" method="POST" action="/accounts/{!! (int) $account['id'] !!}/transactions/{!! (int) $t['id'] !!}/delete"
-                                         >
+                                </div>
+                                <div class="tx-row__amount">{{ $it['credit'] ? '+' : '−' }}{!! fmt_amount_smart($it['amount']) !!}</div>
+                                @if ($it['kind'] === 'tx' && $isModerator && empty($it['lockBadge']) && !in_array((int) $it['tx']['id'], $linkedTxIds ?? []))
+                                    <form method="POST" action="/accounts/{!! (int) $account['id'] !!}/transactions/{!! (int) $it['tx']['id'] !!}/delete">
                                         @csrf
-                                        <button type="submit" class="btn btn-outline-danger btn-sm"
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" title="Supprimer l'opération programmée"
+                                                aria-label="Supprimer l'opération programmée"
                                                 onclick="return confirm('Supprimer cette opération programmée ?')">
-                                            <i class="bi bi-trash"></i>
+                                            <i class="bi bi-trash" aria-hidden="true"></i>
                                         </button>
                                     </form>
-                                    @elseif ($isModerator)
-                                    <span class="badge badge-secondary" style="font-size:0.7rem;opacity:0.7" title="Liée à un virement ou prélèvement — annuler l'opération parente">
-                                        <i class="bi bi-lock"></i>
-                                    </span>
-                                    @endif
-                                </td>
-                            </tr>
+                                @elseif ($it['kind'] === 'tx' && $isModerator && empty($it['lockBadge']))
+                                    <span class="text-muted" title="Liée à un virement ou prélèvement — annuler l'opération parente"><i class="bi bi-lock" aria-hidden="true"></i></span>
+                                @else
+                                    <span class="tx-menu-spacer" aria-hidden="true"></span>
+                                @endif
+                            </li>
                         @endforeach
-                    </tbody>
-                </table>
+                        </ul>
+                    </section>
+                @endforeach
             </div>
             @endif
 
-            @if (!empty($upcomingDebits))
-            <!-- Prélèvements planifiés (compte débité ou émetteur d'un mandat) -->
-            <h4 class="subsection-title">
-                <i class="bi bi-bank"></i> Prélèvements planifiés
-                <span class="badge badge-secondary">{!! count($upcomingDebits) !!}</span>
-            </h4>
-            <div class="table-responsive">
-                <table class="table" id="upcoming-debits-table">
-                    <thead>
-                        <tr>
-                            <th>Date prévue</th>
-                            <th>N° mandat</th>
-                            <th>Sens</th>
-                            <th>Contrepartie</th>
-                            <th>Motif</th>
-                            <th class="text-right">Montant</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($upcomingDebits as $d)
-                            @php
-                                $isDue    = strtotime($d['scheduled_at']) <= time();
-                                $isCredit = ($d['direction'] ?? 'debit') === 'credit';
-                            
-@endphp
-                            <tr class="text-note">
-                                <td>
-                                    @if ($isDue)
-                                        <i class="bi bi-hourglass-split text-danger"></i>
-                                        <strong class="text-danger">{!! date('d/m/Y H:i', strtotime($d['scheduled_at'])) !!}</strong>
-                                        <br><small class="text-danger fs-normal">En attente d'exécution</small>
-                                    @else
-                                        <i class="bi bi-clock text-warning"></i>
-                                        {!! date('d/m/Y H:i', strtotime($d['scheduled_at'])) !!}
-                                    @endif
-                                </td>
-                                <td>
-                                    <span class="badge badge-secondary">{{ $d['mandate_number'] }}</span>
-                                </td>
-                                <td>
-                                    @if ($isCredit)
-                                        <span class="badge badge-success" title="Ce compte sera crédité"><i class="bi bi-arrow-down-left"></i> Crédit</span>
-                                    @else
-                                        <span class="badge badge-danger" title="Ce compte sera débité"><i class="bi bi-arrow-up-right"></i> Débit</span>
-                                    @endif
-                                </td>
-                                <td>{{ $d['counterparty_name'] ?? '—' }}</td>
-                                <td>{{ $d['motif'] ?? '—' }}</td>
-                                <td class="text-right font-bold {!! $isCredit ? 'text-success' : 'text-danger' !!}">
-                                    {!! $isCredit ? '+' : '-' !!}{!! fmt_amount_smart((float) $d['amount']) !!}
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-            @endif
-
-            @if (!empty($upcomingLoanInstallments))
-            <!-- Échéances de crédit à venir -->
-            <h4 class="subsection-title">
-                <i class="bi bi-cash-coin"></i> Mensualités de crédit
-                <span class="badge badge-secondary">{!! count($upcomingLoanInstallments) !!}</span>
-            </h4>
-            <div class="table-responsive mb-125">
-                <table class="table" id="upcoming-installments-table">
-                    <thead>
-                        <tr>
-                            <th>Date d'échéance</th>
-                            <th>Crédit</th>
-                            <th class="text-right">Montant</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($upcomingLoanInstallments as $inst)
-                        @php
-                            $isDue     = strtotime($inst['due_date']) <= time();
-                            $loanTypes = \App\Repositories\LoanSimulationRepository::getTypes();
-                            $typeInfo  = $loanTypes[$inst['loan_type']] ?? null;
-                        
-@endphp
-                        <tr class="text-note">
-                            <td>
-                                @if ($isDue)
-                                    <i class="bi bi-hourglass-split text-danger"></i>
-                                    <strong class="text-danger">{!! date('d/m/Y', strtotime($inst['due_date'])) !!}</strong>
-                                    <br><small class="text-danger fs-normal">En attente de prélèvement</small>
-                                @else
-                                    <i class="bi bi-clock text-warning"></i>
-                                    {!! date('d/m/Y', strtotime($inst['due_date'])) !!}
-                                @endif
-                            </td>
-                            <td>
-                                @if ($typeInfo)
-                                    <i class="bi {!! htmlspecialchars($typeInfo['icon']) !!}"></i>
-                                    {!! htmlspecialchars($typeInfo['label']) !!}
-                                @else
-                                    {!! htmlspecialchars($inst['loan_type']) !!}
-                                @endif
-                                <br><small class="text-muted fs-normal">Crédit #{!! (int)$inst['loan_id'] !!}</small>
-                            </td>
-                            <td class="text-right font-bold text-danger">
-                                -{!! fmt_amount_smart((float)$inst['amount']) !!} €
-                                @if ((float)($inst['penalty'] ?? 0) > 0)
-                                <div style="font-size:0.72rem;font-weight:400;color:var(--danger);margin-top:2px;white-space:nowrap">
-                                    <i class="bi bi-exclamation-triangle-fill" style="font-size:0.65rem"></i>
-                                    dont {!! fmt_amount_smart((float)$inst['penalty']) !!} € de pénalité de retard
+            @if ($hasPendingChecks)
+            <!-- Chèques émis en attente d'encaissement -->
+            @php $canManageChecks = $isOwner || $isGuardian || $isModerator; @endphp
+            <div class="tx-list up-list" style="margin-top:0.75rem;">
+                <section class="tx-day" aria-label="Chèques à encaisser">
+                    <header class="tx-day__head">
+                        <h4><i class="bi bi-journal-check" aria-hidden="true"></i> Chèques à encaisser · <a href="/checkbooks" class="text-muted" style="text-transform:none;letter-spacing:0;font-weight:500;">gérer les chéquiers</a></h4>
+                        <span class="text-danger">−{!! fmt_amount_smart(array_sum(array_map(fn ($c) => (float) $c['amount'], $pendingChecks))) !!} {{ $account['currency'] }}</span>
+                    </header>
+                    <ul class="tx-rows">
+                    @foreach ($pendingChecks as $pchk)
+                        @php $chkAmount = number_format((float) $pchk['amount'], 2, ',', ' ') . ' ' . $account['currency']; @endphp
+                        <li class="tx-row is-expense up-check">
+                            <span class="tx-row__icon" aria-hidden="true"><i class="bi bi-journal-check"></i></span>
+                            <div class="tx-row__main">
+                                <div class="tx-row__title">Chèque n°{!! (int) $pchk['check_number'] !!}{{ $pchk['payee'] ? ' — ' . $pchk['payee'] : '' }}</div>
+                                <div class="tx-row__meta">
+                                    <span class="badge up-kind up-kind--check">Chèque</span>
+                                    <span class="up-date"><i class="bi bi-calendar-event" aria-hidden="true"></i> émis le {!! date('d/m/Y', strtotime($pchk['created_at'])) !!}</span>
+                                    <span>{{ $pchk['checkbook_label'] ?? '' }}</span>
+                                    <span>débité à l'encaissement</span>
+                                </div>
+                                @if ($canManageChecks)
+                                <div class="up-actions">
+                                    <form method="POST" action="/accounts/{!! (int) $account['id'] !!}/checks/{!! (int) $pchk['id'] !!}/confirm">
+                                        @csrf
+                                        <button type="submit" class="btn btn-outline btn-sm" style="color:var(--success,#22c55e);border-color:var(--success,#22c55e);"
+                                                onclick="return confirm('Confirmer l\'encaissement du chèque n°{!! (int) $pchk['check_number'] !!} ({{ $chkAmount }}) ? Le débit sera effectué immédiatement.')">
+                                            <i class="bi bi-check2-circle" aria-hidden="true"></i> Encaissé
+                                        </button>
+                                    </form>
+                                    <form method="POST" action="/accounts/{!! (int) $account['id'] !!}/checks/{!! (int) $pchk['id'] !!}/oppose">
+                                        @csrf
+                                        <button type="submit" class="btn btn-outline btn-sm" style="color:var(--danger);border-color:var(--danger);"
+                                                onclick="return confirm('Mettre en opposition le chèque n°{!! (int) $pchk['check_number'] !!} ? Le débit en attente sera annulé.')">
+                                            <i class="bi bi-slash-circle" aria-hidden="true"></i> Opposition
+                                        </button>
+                                    </form>
                                 </div>
                                 @endif
-                            </td>
-                        </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+                            </div>
+                            <div class="tx-row__amount">−{!! fmt_amount_smart((float) $pchk['amount']) !!}</div>
+                            <span class="tx-menu-spacer" aria-hidden="true"></span>
+                        </li>
+                    @endforeach
+                    </ul>
+                </section>
             </div>
             @endif
 
