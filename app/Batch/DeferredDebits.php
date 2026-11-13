@@ -221,7 +221,7 @@ class DeferredDebits extends BatchProcess
 
         $result = ['executed' => $executed, 'errors' => $errors];
 
-        $this->result = $result ?? null;
+        $this->result = $result;
 
         return 0;
     }

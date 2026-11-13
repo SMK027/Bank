@@ -544,7 +544,7 @@ class SupervisorController extends Controller
             'title'  => 'Reprise en cours…',
             'action' => $pending['action'],
             'fields' => $pending['data'],
-        ], '');
+        ]);
     }
 
     // ─────────────────────────────────────────────────────────────────────────

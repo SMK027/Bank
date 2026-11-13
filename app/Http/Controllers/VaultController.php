@@ -218,7 +218,7 @@ class VaultController extends Controller
         );
 
         // Antidatage si demandé (modérateur uniquement hors date future)
-        if ($rawDate !== '' && isset($dt)) {
+        if ($rawDate !== '') {
             $this->transactionModel->update($txId, [
                 'created_at' => $dt->format('Y-m-d H:i:s'),
             ]);

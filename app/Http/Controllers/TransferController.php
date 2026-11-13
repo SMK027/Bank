@@ -571,7 +571,7 @@ class TransferController extends Controller
         $this->setFlash('success', 'Virement récurrent annulé.');
         $redirectTo = request()->post('redirect_to') ?? '';
         // Valide que la redirection est un chemin interne (pas une URL externe)
-        if ($redirectTo !== '' && preg_match('#^/[a-zA-Z0-9/_#-]*$#', $redirectTo)) {
+        if ($redirectTo !== '' && preg_match('~^/[a-zA-Z0-9/_#-]*$~', $redirectTo)) {
             $this->redirect($redirectTo);
         } else {
             $this->redirect('/transfers/recurring');

@@ -163,7 +163,7 @@ class TransactionController extends Controller
 
         // Vérifier le plafond d'épargne pour les entrées
         if ($data['type'] === 'income') {
-            $account = $account ?? $this->accountModel->find($accId);
+            $account = $this->accountModel->find($accId);
             if ($account && AccountRepository::typeHasCap($account['type'] ?? '')) {
                 $tCap = (float) ($account['cap'] ?? 0);
                 if ($tCap > 0) {

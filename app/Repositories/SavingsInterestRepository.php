@@ -93,7 +93,7 @@ class SavingsInterestRepository extends Repository
      * @param int         $accountId  Identifiant du compte
      * @param int         $year       Année civile (ex : 2025)
      * @param float       $rate       Taux annuel brut (ex : 0.03 pour 3 %)
-     * @param Transaction $txModel    Instance du modèle Transaction
+     * @param TransactionRepository $txModel    Instance du modèle Transaction
      */
     public static function calculateProrata(
         int         $accountId,
@@ -147,7 +147,7 @@ class SavingsInterestRepository extends Repository
      *
      * @param int         $accountId
      * @param float       $rate         Taux annuel brut (ex : 0.03 = 3 %)
-     * @param Transaction $txModel
+     * @param TransactionRepository $txModel
      * @param array       $rateSegments Segments de modération [{from, to, rate}] (optionnel)
      */
     public static function calculateAccrued(

@@ -7,6 +7,8 @@ use App\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
+use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken as BaseValidateCsrfToken;
 use Illuminate\Http\Request;
 use Illuminate\Session\TokenMismatchException;
@@ -23,6 +25,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
 
         $middleware->append(SecurityHeaders::class);
+
+        // Les contrôleurs historiques traitent eux-mêmes les champs (trim,
+        // chaînes vides) : on conserve les valeurs telles que soumises.
+        $middleware->remove([TrimStrings::class, ConvertEmptyStringsToNull::class]);
         $middleware->web(replace: [BaseValidateCsrfToken::class => ValidateCsrfToken::class]);
 
         $middleware->alias([

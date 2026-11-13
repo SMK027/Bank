@@ -1,6 +1,3 @@
-@extends('layouts.main')
-
-@section('content')
 @php
 /** @var string $action  URL de l'action POST originale */
 /** @var array  $fields  Données du formulaire à rejouer */
@@ -70,4 +67,3 @@
 </noscript>
 </body>
 </html>
-@endsection

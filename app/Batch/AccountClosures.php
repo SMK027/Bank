@@ -59,10 +59,9 @@ class AccountClosures extends BatchProcess
         $errors = 0;
 
         // Détection du mode forçage :
-        //   - via inclusion : $forceClose = true; require '...';
-        //   - via CLI       : php process_account_closures.php --force
-        $force = !empty($forceClose)
-            || (PHP_SAPI === 'cli' && isset($argv) && in_array('--force', $argv, true));
+        //   - appel depuis la modération : run(['--force'])
+        //   - commande      : php artisan bank:process-account-closures --force
+        $force = $forceClose;
 
         $accounts = $accountModel->getEligibleForClosure($force);
 
@@ -231,7 +230,7 @@ class AccountClosures extends BatchProcess
         // Variables exposées pour les appelants (inclusion depuis un contrôleur)
         $result = ['closed' => $closed, 'errors' => $errors, 'forced' => $force];
 
-        $this->result = $result ?? null;
+        $this->result = $result;
 
         return 0;
     }

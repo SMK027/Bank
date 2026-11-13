@@ -122,7 +122,6 @@ class LoanInstallmentRepository extends Repository
      *
      * @param int   $loanId              ID du crédit
      * @param float $annualRate          Nouveau taux annuel (%)
-     * @param float $outstandingPrincipal Capital restant dû (loan.amount − principal des mensualités payées)
      * @return int  Nombre de mensualités recalculées
      */
     public function recalculateInterestForPending(int $loanId, float $annualRate): int

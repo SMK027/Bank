@@ -130,7 +130,7 @@ abstract class Controller
     {
         $data = [];
         foreach ($keys as $key) {
-            $value      = request()->post($key, '');
+            $value      = request()->post($key);
             $data[$key] = is_string($value) ? trim($value) : ($value ?? '');
         }
 
