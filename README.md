@@ -16,6 +16,12 @@ Application de simulation bancaire complète développée avec Laravel 13 (PHP 8
 - **Multi-devise** avec conversion via des taux de change configurables.
 - **API REST** pour les paiements externes (clients API, signature HMAC).
 - **Responsive** : utilisable sur PC, tablette et mobile (Android/iOS).
+- **Interface** : mode sombre, recherche globale (`Ctrl+K`), fenêtres de confirmation, notifications temporaires.
+- **Page compte** : historique groupé par jour avec recherche et filtres, export CSV, graphiques (évolution du solde, dépenses par catégorie), formulaires en fenêtres.
+- **Bénéficiaires** : virement en deux clics vers ses amis (compte de réception principal).
+- **Objectifs d'épargne** : progression, montant mensuel nécessaire et virement permanent pré-rempli.
+- **Alertes configurables** : solde bas, dépense importante, virement reçu, échéance de crédit — dans l'application et/ou par e-mail.
+- **Modération** : tableau de bord chiffré, fiche utilisateur unique, simulation « avancer le temps » (désactivée par défaut).
 
 ## Stack technique
 
@@ -97,14 +103,18 @@ docker/                    # Configuration Nginx + crontab
 | `bank:process-loan-installments`      | tous les jours, 06:00| `data/loans-cron.log`        |
 | `bank:process-card-resets [--force]`  | 1er du mois, 00:05   | `data/card-resets-cron.log`  |
 | `bank:process-deferred-debits`        | manuel (modération)  | `data/deferred-debits-cron.log` |
+| `bank:loan-due-reminders`             | tous les jours, 08:00| `data/loan-reminders-cron.log` |
 
 ## Tests
 
 ```bash
-# Base MariaDB dédiée « bankapp_test » (vidée à chaque test) ; hôte via DB_HOST/DB_PORT
-php artisan test
+# Base MariaDB dédiée « bankapp_test » (vidée à chaque test) ; hôte via DB_HOST/DB_PORT.
+# Garde-fou : les tests refusent de démarrer sur une base dont le nom ne finit pas par _test.
+php vendor/bin/phpunit
 vendor/bin/phpstan analyse
 ```
+
+L'intégration continue (`.github/workflows/ci.yml`) exécute tests, Larastan et `composer audit` à chaque push.
 
 ## Sécurité
 

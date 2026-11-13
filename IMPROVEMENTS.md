@@ -8,7 +8,7 @@ Audit réalisé le 16 mai 2026. Liste des axes d'amélioration classés par prio
 2. ~~**En-têtes de sécurité HTTP absents**~~ ✅ *Middleware `App\Http\Middleware\SecurityHeaders`.*
 3. ~~**Cookie de session `secure=false`**~~ ✅ *`SESSION_SECURE_COOKIE=true` dans `docker-compose.yml`.*
 4. ~~**README désynchronisé**~~ ✅ *Réécrit lors de la migration Laravel.*
-5. **Requêtes N+1 sur le tableau de bord** — `app/Http/Controllers/DashboardController.php` appelle `getBalance()` + `getFutureBalance()` dans une boucle. Idem dans `CardController` et `AccountController`. Créer des méthodes batch.
+5. ~~**Requêtes N+1 sur le tableau de bord**~~ ✅ *Soldes en agrégats SQL et chargements groupés (tableau de bord, modération, historique).*
 
 ## 🟠 Important (avant prod / v1)
 
@@ -17,7 +17,7 @@ Audit réalisé le 16 mai 2026. Liste des axes d'amélioration classés par prio
 8. ~~**Middleware route-level**~~ ✅ *Middlewares `bank.auth` et `moderator` déclarés dans `routes/web.php`.*
 9. **Tests insuffisants** — 46 tests (unitaires + fonctionnels sur MariaDB) après la migration, couverture encore partielle. Manquent les controllers critiques : `AuthController`, `AccountController`, `TransferController`, `LoanController`, `ModerationController`.
 10. **Logging d'erreurs absent** — seul l'audit fonctionnel est loggé. Ajouter un handler global d'exceptions vers fichier/syslog.
-11. **CI/CD absente** — pas de `.github/workflows/`. Ajouter un pipeline GitHub Actions (PHPUnit + PHPStan + composer audit).
+11. ~~**CI/CD absente**~~ ✅ *GitHub Actions : tests MariaDB, Larastan, composer audit.*
 12. ~~**Permissions Docker trop larges**~~ ✅ *775 + `chown www-data` sur `data/`, `storage/`, `bootstrap/cache/`.*
 
 ## 🟡 Évolutions souhaitables
@@ -48,13 +48,13 @@ Ces propositions tirent parti du statut de simulateur de l'application (pas de c
 ## Expérience utilisateur
 
 1. **Onboarding & données de démo** — Au premier login, seeder créant un compte courant + une épargne avec quelques transactions/virements/débits factices.
-2. **Mode "voyage dans le temps"** — Bouton modérateur pour avancer la date virtuelle (+1 mois), déclenchant manuellement intérêts, échéances de crédit, mandats.
+2. ~~**Mode "voyage dans le temps"**~~ ✅ *« Avancer le temps », derrière un drapeau.*
 3. **Tour guidé** — Overlay pas-à-pas (intro.js / Shepherd.js) au premier lancement.
-4. **Statistiques personnelles** — Graphiques d'évolution du solde, répartition des dépenses par catégorie (Chart.js), top marchands, comparaison mois N vs N-1.
+4. **Statistiques personnelles** — *partiellement traité : évolution du solde et dépenses par catégorie sur la page compte.* — Graphiques d'évolution du solde, répartition des dépenses par catégorie (Chart.js), top marchands, comparaison mois N vs N-1.
 5. **Budgets & objectifs** — Budget mensuel par catégorie avec alertes à 80 % / 100 %.
 6. **Cagnottes / pots communs** — Mini-compte partagé alimenté par plusieurs utilisateurs.
-7. **Export / import** — Export CSV/OFX/PDF des relevés (mPDF déjà installé), import OFX.
-8. **Recherche globale** — Barre `Ctrl+K` qui cherche dans transactions, contacts, comptes, tickets.
+7. **Export / import** — *export CSV fait ; import OFX à faire.* — Export CSV/OFX/PDF des relevés (mPDF déjà installé), import OFX.
+8. ~~**Recherche globale**~~ ✅
 
 ## Produits bancaires
 
@@ -68,14 +68,14 @@ Ces propositions tirent parti du statut de simulateur de l'application (pas de c
 
 ## Multi-utilisateurs / social
 
-16. **Liste de bénéficiaires** — Carnet d'adresses IBAN+nom avec pré-validation.
+16. ~~**Liste de bénéficiaires**~~ ✅ *Parmi les amis.*
 17. **Demande d'argent** — Request-to-pay entre utilisateurs.
 18. **Partage de dépense** — Transaction splittable entre N utilisateurs.
-19. **Coffres d'épargne (savings goals)** — Sous-compte virtuel pour un objectif, virement automatique mensuel.
+19. ~~**Coffres d'épargne (savings goals)**~~ ✅ *Objectifs d'épargne.*
 
 ## Modération / observabilité
 
-20. **Tableau de bord modérateur** — Vue d'ensemble : utilisateurs actifs, volume transactions, comptes gelés, tickets en attente.
+20. ~~**Tableau de bord modérateur**~~ ✅
 21. **Détection d'anomalies pédagogique** — Marquage automatique des transactions suspectes (montant, fréquence, IBAN nouveau).
 22. **Audit log utilisateur** — Permettre à l'utilisateur de voir son propre journal d'actions.
 23. **Mode "incident"** — Bouton admin simulant une panne d'un service, pour démontrer la résilience UX. *(Voir aussi : système de feature flags ci-dessous.)*
@@ -90,7 +90,7 @@ Ces propositions tirent parti du statut de simulateur de l'application (pas de c
 
 27. **PWA installable** — Manifest + service worker (mode hors-ligne lecture).
 28. **Notifications push** (Web Push) — En complément de la table notifications existante.
-29. **Mode sombre** — Toggle persisté par utilisateur.
+29. ~~**Mode sombre**~~ ✅
 30. **Locale switcher EN/FR** — Lié à l'item i18n.
 
 ## Couche pédagogique
