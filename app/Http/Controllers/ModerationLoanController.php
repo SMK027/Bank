@@ -123,6 +123,16 @@ class ModerationLoanController extends Controller
             return;
         }
 
+        if (!empty($account['disabled_at']) || !empty($account['frozen'])) {
+            $this->setFlash('danger', sprintf(
+                'Impossible d\'octroyer un crédit sur « %s » : le compte est %s.',
+                $account['name'],
+                !empty($account['disabled_at']) ? 'en cours de résiliation' : 'gelé'
+            ));
+            $this->redirect('/moderation/loans/create');
+            return;
+        }
+
         $ownerId = (int) $account['user_id'];
         $loanId  = $this->loanModel->grant(
             $accountId,

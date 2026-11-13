@@ -182,7 +182,8 @@ class LoanController extends Controller
 
     public function accept(string $id)
     {
-        $this->requireFeature('loans.request');
+        // Pas de flag ici : « loans.request » concerne les demandes de crédit,
+        // pas l'acceptation d'une offre faite par la modération.
 
         $userId = $this->getCurrentUserId();
         $loanId = (int) $id;
