@@ -6,7 +6,7 @@
         <div class="d-flex justify-between align-center flex-wrap gap-1">
             <div>
                 <h4 style="margin:0;color:var(--danger)"><i class="bi bi-slash-circle"></i> Compte en cours de résiliation</h4>
-                <p class="text-small text-muted" style="margin:0">
+                <p class="text-small text-muted m-0">
                     Désactivé le {!! date('d/m/Y à H:i', strtotime($account['disabled_at'] ?? '')) !!}.
                     Ce compte sera définitivement supprimé à la fin du mois.
                     @if (($account['type'] ?? '') === 'event')
@@ -27,8 +27,8 @@
         @else
         <div class="d-flex justify-between align-center flex-wrap gap-1">
             <div>
-                <h4 class="text-danger" style="margin:0">Désactiver ce compte</h4>
-                <p class="text-small text-muted" style="margin:0">
+                <h4 class="text-danger m-0">Désactiver ce compte</h4>
+                <p class="text-small text-muted m-0">
                     Le compte sera définitivement supprimé à la fin du mois calendaire.
                     Les prélèvements en cours restent effectifs jusqu'à la fin du mois.
                 </p>

@@ -13,13 +13,13 @@
             @if (($account['type'] ?? '') === 'vault')
             @php /* ── Formulaire dédié coffre ─────────────────────────────── */ @endphp
             @if (!empty($account['frozen']))
-            <div class="alert alert-frozen" style="margin-bottom:1rem;">
+            <div class="alert alert-frozen mb-1r">
                 <i class="bi bi-snow"></i>
                 <strong>Coffre gelé.</strong> Aucune opération n'est possible.
             </div>
             @elseif ($isDisabled && !$isModerator)
-            <div class="alert alert-danger" style="margin-bottom:0;display:flex;align-items:center;gap:0.6rem;">
-                <i class="bi bi-slash-circle" style="font-size:1.2rem;flex-shrink:0;"></i>
+            <div class="alert alert-danger alert-row alert-row--tight">
+                <i class="bi bi-slash-circle alert-icon"></i>
                 <span><strong>Coffre en résiliation.</strong> L'enregistrement de nouvelles opérations est désactivé.</span>
             </div>
             @else
@@ -143,19 +143,19 @@
             @endif
             @php else: /* ── Formulaire standard (comptes non-vault) ─────────── */ @endphp
             @if ($isFrozen)
-            <div class="alert alert-danger" style="margin-bottom:0;display:flex;align-items:center;gap:0.6rem;">
-                <i class="bi bi-slash-circle" style="font-size:1.2rem;flex-shrink:0;"></i>
+            <div class="alert alert-danger alert-row alert-row--tight">
+                <i class="bi bi-slash-circle alert-icon"></i>
                 <span><strong>Compte en résiliation.</strong> L'enregistrement de nouvelles opérations est désactivé.</span>
             </div>
             @else
             @if ($isDisabled && $isModerator)
             <div class="alert alert-warning" style="margin-bottom:1rem;display:flex;align-items:center;gap:0.6rem;">
-                <i class="bi bi-exclamation-triangle-fill" style="font-size:1.2rem;flex-shrink:0;"></i>
+                <i class="bi bi-exclamation-triangle-fill alert-icon"></i>
                 <span><strong>Compte en résiliation</strong> — vous agissez en tant que modérateur.</span>
             </div>
             @endif
             @if (\App\Repositories\AccountRepository::typeHasCap($account['type'] ?? '') && (float) ($account['cap'] ?? 0) > 0 && !$isModerator)
-            <div class="alert alert-info" style="margin-bottom:1rem;">
+            <div class="alert alert-info mb-1r">
                 <i class="bi bi-piggy-bank"></i>
                 Plafond d'épargne : <strong>{!! fmt_amount_smart((float) $account['cap']) !!} {{ $account['currency'] }}</strong>.
                 Les crédits dépassant ce plafond sont bloqués.
@@ -208,7 +208,7 @@
                 <div class="form-row">
                     <div class="form-group">
                         <label for="scheduled_at" class="form-label">
-                            <i class="bi bi-clock"></i> Date programmée <span class="text-muted" style="font-weight:400;font-size:0.85em;">(optionnel — laisser vide pour maintenant)</span>
+                            <i class="bi bi-clock"></i> Date programmée <span class="text-muted label-hint">(optionnel — laisser vide pour maintenant)</span>
                         </label>
                         <input type="text" id="scheduled_at" name="scheduled_at" class="form-control"
                                placeholder="jj/mm/aaaa hh:mm">
@@ -224,17 +224,17 @@
                 <div class="form-group tx-expense-only" id="tx-payment-method-group" style="display:none;">
                     <label class="form-label"><i class="bi bi-wallet2"></i> Moyen de paiement</label>
                     <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-                        <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer;padding:0.4rem 0.8rem;border:1px solid var(--gray-light);border-radius:6px;font-size:0.9rem;">
+                        <label class="choice-chip">
                             <input type="radio" name="payment_method" value="direct" checked> Aucun (débit direct)
                         </label>
                         @if ($hasCards)
-                        <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer;padding:0.4rem 0.8rem;border:1px solid var(--gray-light);border-radius:6px;font-size:0.9rem;">
+                        <label class="choice-chip">
                             <input type="radio" name="payment_method" value="card">
                             <i class="bi bi-credit-card"></i> Carte bancaire
                         </label>
                         @endif
                         @if ($hasCheckbooks)
-                        <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer;padding:0.4rem 0.8rem;border:1px solid var(--gray-light);border-radius:6px;font-size:0.9rem;">
+                        <label class="choice-chip">
                             <input type="radio" name="payment_method" value="check">
                             <i class="bi bi-journal-check"></i> Chèque
                         </label>
@@ -247,7 +247,7 @@
                 <div class="form-group tx-expense-only" id="tx-card-group" style="display:none;">
                     <label for="tx-card" class="form-label">
                         <i class="bi bi-credit-card"></i> Carte bancaire
-                        <span class="text-muted" style="font-weight:400;font-size:0.85em;">(optionnel)</span>
+                        <span class="text-muted label-hint">(optionnel)</span>
                     </label>
                     <select id="tx-card" name="card_id" class="form-control">
                         <option value="">-- Aucune carte --</option>
@@ -263,7 +263,7 @@
                 <div class="form-group tx-expense-only" id="tx-check-group" style="display:none;">
                     <label for="tx-checkbook" class="form-label">
                         <i class="bi bi-journal-check"></i> Chéquier
-                        <span class="text-muted" style="font-weight:400;font-size:0.85em;">(la dépense sera enregistrée « à venir » jusqu'à confirmation)</span>
+                        <span class="text-muted label-hint">(la dépense sera enregistrée « à venir » jusqu'à confirmation)</span>
                     </label>
                     <select id="tx-checkbook" name="checkbook_id" class="form-control">
                         <option value="">-- Sélectionner un chéquier --</option>
@@ -271,7 +271,7 @@
                             <option value="{!! (int) $cb['id'] !!}">{{ $cb['label'] }}</option>
                         @endforeach
                     </select>
-                    <div style="margin-top:0.5rem;">
+                    <div class="mt-05">
                         <label for="tx-check-payee" class="form-label" style="font-size:0.85em;margin-bottom:0.25rem;">
                             Bénéficiaire du chèque <span class="text-muted" style="font-weight:400;">(optionnel)</span>
                         </label>
@@ -525,8 +525,8 @@
     <dialog class="sheet sheet--mod" id="dlg-mod" aria-labelledby="dlg-mod-title">
     <div class="card card-static sheet__card">
         <div class="card-header" style="display:flex;align-items:center;gap:0.5rem;">
-            <i class="bi bi-shield-lock-fill" style="color:var(--warning,#f59e0b);"></i>
-            <h3 id="dlg-mod-title" style="margin:0;">Opérations modération</h3>
+            <i class="bi bi-shield-lock-fill text-warning"></i>
+            <h3 class="m-0" id="dlg-mod-title">Opérations modération</h3>
             <button type="button" class="sheet__close" data-close aria-label="Fermer"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
         <div class="card-body">
@@ -556,8 +556,8 @@
                             <input type="number" id="mod-amount" name="amount"
                                    step="0.01" required
                                    placeholder="ex. -25.00 ou 50.00"
-                                   style="flex:1;"
-                                   class="form-control"
+                                  
+                                   class="form-control flex-1"
                                    oninput="modTxPreview()">
                             <span style="font-size:0.85rem;color:var(--text-muted);white-space:nowrap;">{{ $account['currency'] }}</span>
                         </div>
@@ -565,8 +565,8 @@
                     </div>
                 </div>
                 <div class="form-row">
-                    <div class="form-group" style="flex:1;">
-                        <label for="mod-comment" class="form-label">Commentaire <span style="font-weight:400;color:var(--text-muted)">(facultatif)</span></label>
+                    <div class="form-group flex-1">
+                        <label for="mod-comment" class="form-label">Commentaire <span class="label-hint">(facultatif)</span></label>
                         <input type="text" id="mod-comment" name="comment"
                                maxlength="255" class="form-control"
                                placeholder="Motif de l'opération">
@@ -623,8 +623,8 @@
                 <strong>Compte gelé.</strong> Les opérations sortantes sont bloquées.
             </div>
             @elseif ($isDisabled && !$isModerator)
-            <div class="alert alert-danger" style="margin-bottom:0;display:flex;align-items:center;gap:0.6rem;">
-                <i class="bi bi-slash-circle" style="font-size:1.2rem;flex-shrink:0;"></i>
+            <div class="alert alert-danger alert-row alert-row--tight">
+                <i class="bi bi-slash-circle alert-icon"></i>
                 <span><strong>Compte en résiliation.</strong> L'enregistrement de nouvelles opérations est désactivé.</span>
             </div>
             @else
@@ -697,14 +697,14 @@
                     <div class="form-group">
                         <label for="dd-operation-date" class="form-label">
                             <i class="bi bi-clock"></i> Date de l'opération
-                            <span class="text-muted" style="font-weight:400;font-size:0.85em;">(laisser vide pour maintenant)</span>
+                            <span class="text-muted label-hint">(laisser vide pour maintenant)</span>
                         </label>
                         <input type="text" id="dd-operation-date" name="operation_date" class="form-control"
                                placeholder="jj/mm/aaaa hh:mm">
                     </div>
                     <div class="form-group">
                         <label for="dd-period-end" class="form-label">
-                            <i class="bi bi-calendar-event"></i> Date de fin de période <span style="color:var(--danger);">*</span>
+                            <i class="bi bi-calendar-event"></i> Date de fin de période <span class="text-danger">*</span>
                         </label>
                         @php
                         $ddSuggest = '';
@@ -749,7 +749,7 @@
                     </div>
                 </div>
                 @if ($isModerator)
-                <div class="form-group" style="margin-top:0.5rem;">
+                <div class="form-group mt-05">
                     <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.88rem;cursor:pointer;">
                         <input type="checkbox" name="force_override" value="1">
                         <i class="bi bi-shield-exclamation" style="color:var(--warning);"></i>
@@ -975,8 +975,8 @@
                                         @endif
                                     </td>
                                     <td>
-                                        <form method="POST" action="/accounts/{!! (int) $account['id'] !!}/access/{!! (int) $access['user_id'] !!}/revoke"
-                                              style="display:inline">
+                                        <form class="d-inline" method="POST" action="/accounts/{!! (int) $account['id'] !!}/access/{!! (int) $access['user_id'] !!}/revoke"
+                                             >
                                             @csrf
                                             <button type="submit" class="btn btn-danger btn-sm"
                                                     onclick="return confirm('Révoquer cet accès ?')">
@@ -999,7 +999,7 @@
     @if ($isMinorAccount)
     <div class="card mb-2" style="border-left:4px solid #f59e0b;">
         <div class="card-header" style="display:flex;align-items:center;gap:0.6rem;">
-            <h3 style="margin:0;"><i class="bi bi-person-lock" style="color:#f59e0b;"></i> Responsables légaux</h3>
+            <h3 class="m-0"><i class="bi bi-person-lock" style="color:#f59e0b;"></i> Responsables légaux</h3>
             <span class="badge" style="background:#f59e0b;color:#fff;">Compte mineur</span>
         </div>
         <div class="card-body">

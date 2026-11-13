@@ -20,7 +20,7 @@
 @endphp
 <div class="card mb-3" style="border-left:4px solid #0f766e;background:linear-gradient(135deg, rgba(15,118,110,0.08), rgba(16,185,129,0.04));">
     <div class="card-header" style="background:transparent;border-bottom:1px solid rgba(15,118,110,0.15);">
-        <h3 style="margin:0;"><i class="bi bi-graph-up-arrow"></i> Économie du compte événementiel</h3>
+        <h3 class="m-0"><i class="bi bi-graph-up-arrow"></i> Économie du compte événementiel</h3>
     </div>
     <div class="card-body">
         @if ($isModerator)
@@ -178,19 +178,19 @@
         </div>
 
         @if (empty($eventActiveBoost['active']))
-        <div class="event-upgrade-grid" style="margin-top:0.75rem;">
+        <div class="event-upgrade-grid mt-075">
             @foreach (\App\Repositories\EventAccountUpgradeRepository::BOOST_PACKS as $packKey => $pack)
-                <div class="card event-upgrade-card" style="border:1px solid rgba(15,118,110,0.2);background:rgba(255,255,255,0.8);">
+                <div class="card event-upgrade-card" style="border:1px solid rgba(15,118,110,0.2);background:var(--surface);">
                     <div class="card-body" style="padding:1rem;">
                         <strong>{{ $pack['label'] }}</strong>
                         <div class="event-upgrade-card__description">{{ $pack['description'] }}</div>
-                        <div class="event-upgrade-card__pricing" style="margin-top:0.5rem;">
+                        <div class="event-upgrade-card__pricing mt-05">
                             <span class="event-upgrade-card__price-line">
                                 <strong>{!! fmt_amount_smart((float) $pack['cost']) !!}</strong>
                             </span>
                             <span class="text-success">x{!! number_format((float) $pack['multiplier'], 2, ',', ' ') !!} pendant {!! (int) $pack['duration_minutes'] !!} min</span>
                         </div>
-                        <form method="POST" action="/accounts/{!! (int) $account['id'] !!}/event-income-boost/buy" style="margin-top:0.75rem;">
+                        <form class="mt-075" method="POST" action="/accounts/{!! (int) $account['id'] !!}/event-income-boost/buy">
                             @csrf
                             <input type="hidden" name="pack" value="{{ $packKey }}">
                             <button type="submit" class="btn btn-sm btn-primary" style="width:100%;">
@@ -281,7 +281,7 @@
 
         <div class="event-upgrade-grid">
             @foreach ($eventUpgradeShop as $upgrade)
-                <div class="card event-upgrade-card" style="border:1px solid rgba(15,118,110,0.2);background:rgba(255,255,255,0.8);box-shadow:0 10px 25px rgba(15,118,110,0.08);">
+                <div class="card event-upgrade-card" style="border:1px solid rgba(15,118,110,0.2);background:var(--surface);box-shadow:0 10px 25px rgba(15,118,110,0.08);">
                     <div class="card-body" style="padding:1rem;">
                         <div class="event-upgrade-card__header">
                             <div class="event-upgrade-card__title-block">

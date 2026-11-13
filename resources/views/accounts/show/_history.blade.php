@@ -8,11 +8,11 @@
     <div class="card-body">
         @if (!empty($executedDeferredDebits))
         <!-- Débits différés exécutés (modifiables) -->
-        <h4 style="margin-bottom:0.6rem;font-size:0.95rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;">
+        <h4 class="subsection-title">
             <i class="bi bi-credit-card-2-back"></i> Débits différés exécutés
             <span class="badge badge-secondary">{!! count($executedDeferredDebits) !!}</span>
         </h4>
-        <div class="table-responsive" style="margin-bottom:1.25rem;">
+        <div class="table-responsive mb-125">
             <table class="table">
                 <thead>
                     <tr>
@@ -38,18 +38,18 @@
                         <tr>
                             <td>
                                 @if ($ddLocked)
-                                    <i class="bi bi-credit-card-2-back" style="color:var(--success,#22c55e);"></i>
+                                    <i class="bi bi-credit-card-2-back text-success"></i>
                                     {{ date('d/m/Y H:i', strtotime($dd['operation_date'])) }}
                                 @else
-                                <form method="POST" action="/accounts/{!! (int) $account['id'] !!}/deferred-debits/{!! (int) $dd['id'] !!}/edit"
-                                      style="display:flex;align-items:center;gap:0.3rem;">
+                                <form class="inline-flex-row" method="POST" action="/accounts/{!! (int) $account['id'] !!}/deferred-debits/{!! (int) $dd['id'] !!}/edit"
+                                     >
                                     @csrf
                                     <i class="bi bi-credit-card-2-back" style="color:var(--success,#22c55e);flex-shrink:0;"></i>
                                     <input type="text" name="operation_date"
                                            value="{{ date('d/m/Y H:i', strtotime($dd['operation_date'])) }}"
                                            placeholder="jj/mm/aaaa hh:mm"
                                            style="font-size:0.78rem;padding:0.2rem 0.4rem;border:1px solid var(--border-color);border-radius:4px;background:var(--input-bg,#fff);color:var(--text-color);width:125px">
-                                    <button type="submit" class="btn btn-outline btn-sm" style="padding:0.15rem 0.35rem;font-size:0.72rem;" title="Modifier la date d'opération">
+                                    <button type="submit" class="btn btn-outline btn-sm btn-xs" title="Modifier la date d'opération">
                                         <i class="bi bi-check-lg"></i>
                                     </button>
                                 </form>
@@ -65,15 +65,15 @@
                                         <br><small class="text-muted" title="Verrouill&eacute; : plus de 7 jours apr&egrave;s la fin de p&eacute;riode">Verrouillé</small>
                                     @endif
                                 @else
-                                <form method="POST" action="/accounts/{!! (int) $account['id'] !!}/deferred-debits/{!! (int) $dd['id'] !!}/edit"
-                                      style="display:flex;align-items:center;gap:0.3rem;">
+                                <form class="inline-flex-row" method="POST" action="/accounts/{!! (int) $account['id'] !!}/deferred-debits/{!! (int) $dd['id'] !!}/edit"
+                                     >
                                     @csrf
                                     <i class="bi bi-check-circle" style="color:var(--success,#22c55e);flex-shrink:0;"></i>
                                     <input type="text" name="period_end_date"
                                            value="{{ date('d/m/Y', strtotime($dd['period_end_date'])) }}"
                                            placeholder="jj/mm/aaaa"
                                            style="font-size:0.78rem;padding:0.2rem 0.4rem;border:1px solid var(--border-color);border-radius:4px;background:var(--input-bg,#fff);color:var(--text-color);width:95px">
-                                    <button type="submit" class="btn btn-outline btn-sm" style="padding:0.15rem 0.35rem;font-size:0.72rem;" title="Modifier la date de fin de période">
+                                    <button type="submit" class="btn btn-outline btn-sm btn-xs" title="Modifier la date de fin de période">
                                         <i class="bi bi-check-lg"></i>
                                     </button>
                                 </form>
@@ -87,7 +87,7 @@
                             </td>
                             <td>
                                 @if (!empty($dd['card_id']))
-                                    <i class="bi bi-credit-card-2-front" style="color:var(--info,#3b82f6);" title="Carte associée"></i>
+                                    <i class="bi bi-credit-card-2-front text-info" title="Carte associée"></i>
                                 @endif
                                 {!! e($dd['comment'] ?? '') ?: '<span style="color:var(--text-muted)">—</span>' !!}
                             </td>

@@ -15,10 +15,10 @@
             @csrf
 
             <!-- Motif -->
-            <div style="margin-bottom:1rem;">
+            <div class="mb-1r">
                 <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.35rem;">
                     <label style="font-size:0.83rem;font-weight:600;">
-                        Motif <span style="font-weight:400;color:var(--text-muted)">(facultatif)</span>
+                        Motif <span class="label-hint">(facultatif)</span>
                     </label>
                     <span id="modalCharCounter" style="font-size:0.76rem;color:var(--text-muted);">0 / 500</span>
                 </div>

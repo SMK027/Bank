@@ -65,7 +65,7 @@ $__accountsJson = json_encode(array_values(array_map(function ($a) {
                            placeholder="Rechercher un utilisateur…"
                            autocomplete="off">
                     <div id="oa-user-dropdown"
-                         style="display:none;position:absolute;z-index:200;background:#fff;border:1px solid var(--gray-light);border-radius:var(--border-radius-sm);width:100%;box-shadow:var(--shadow);max-height:200px;overflow-y:auto;"></div>
+                         style="display:none;position:absolute;z-index:200;background:var(--surface);border:1px solid var(--gray-light);border-radius:var(--border-radius-sm);width:100%;box-shadow:var(--shadow);max-height:200px;overflow-y:auto;"></div>
                     <!-- Champ caché portant l'id sélectionné -->
                     <input type="hidden" id="oa-filter-user" value="">
                 </div>

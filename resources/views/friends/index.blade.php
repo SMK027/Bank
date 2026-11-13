@@ -163,7 +163,7 @@
                        autocomplete="off" required>
                 <input type="hidden" name="recipient_id" id="friend-recipient-id" required>
                 <div id="friend-autocomplete"
-                     style="display:none;position:absolute;z-index:100;background:#fff;border:1px solid var(--gray-light);border-radius:var(--border-radius-sm);width:100%;box-shadow:var(--shadow);">
+                     style="display:none;position:absolute;z-index:100;background:var(--surface);border:1px solid var(--gray-light);border-radius:var(--border-radius-sm);width:100%;box-shadow:var(--shadow);">
                 </div>
                 <div id="friend-selected" style="display:none;margin-top:0.4rem;display:flex;align-items:center;gap:0.4rem;">
                     <span class="badge badge-success" id="friend-selected-badge"></span>

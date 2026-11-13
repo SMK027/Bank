@@ -33,7 +33,7 @@ $pan   = $pan ?? null;
                 <div style="flex:1;">
                     <strong>Numéro complet :</strong>
                     <div style="margin-top:0.5rem;">
-                        <code style="font-size:1.25rem;letter-spacing:0.15em;background:#fff;padding:0.45rem 0.8rem;border-radius:6px;border:1px solid var(--gray-light);">
+                        <code style="font-size:1.25rem;letter-spacing:0.15em;background:var(--surface);padding:0.45rem 0.8rem;border-radius:6px;border:1px solid var(--gray-light);">
                             {{ chunk_split($pan, 4, ' ') }}
                         </code>
                     </div>

@@ -86,7 +86,7 @@
 
     .feature-disabled__description {
         color: #6b4318;
-        background: rgba(255, 255, 255, 0.5);
+        background:var(--surface);
         border-radius: 8px;
         padding: 0.75rem 1rem;
         margin: 0 0 1rem;

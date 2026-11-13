@@ -4,7 +4,7 @@
 <!-- ======================================================= -->
 <div class="card mt-2" id="pos-payments-section" style="border-left:3px solid var(--success,#22c55e);">
     <div class="card-header" style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
-        <h3 style="margin:0;"><i class="bi bi-credit-card-2-front" style="color:var(--success,#22c55e);"></i> Encaissements TPE</h3>
+        <h3 class="m-0"><i class="bi bi-credit-card-2-front text-success"></i> Encaissements TPE</h3>
         @php
             $totalNet  = 0.0;
             $cntOk     = 0;
@@ -36,13 +36,13 @@
     </div>
     <div class="card-body" style="{!! empty($posPayments) ? 'padding:1.5rem;' : 'padding:0;' !!}">
         @if (empty($posPayments))
-            <div style="text-align:center;color:var(--text-muted);padding:1rem 0;">
+            <div class="empty-inline-center">
                 <i class="bi bi-credit-card-2-front" style="font-size:1.8rem;opacity:0.25;display:block;margin-bottom:0.5rem;"></i>
                 Aucun encaissement TPE enregistré sur ce compte.
             </div>
         @else
             <div class="table-responsive">
-                <table class="table" style="margin:0;">
+                <table class="table m-0">
                     <thead>
                         <tr>
                             <th style="width:3.5rem;">#</th>
@@ -163,7 +163,7 @@
                                 {!! number_format(array_sum(array_column($posPayments, 'total_refunded')), 2, ',', ' ') !!}
                                 <span class="text-muted text-small">{{ $account['currency'] }}</span>
                             </td>
-                            <td class="text-right" style="color:var(--success,#22c55e);">
+                            <td class="text-right text-success">
                                 {!! number_format($totalNet, 2, ',', ' ') !!}
                                 <span class="text-muted text-small">{{ $account['currency'] }}</span>
                             </td>

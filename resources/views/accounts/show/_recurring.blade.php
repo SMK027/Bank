@@ -3,7 +3,7 @@
 <!-- ======================================================= -->
 <div class="card mt-2" id="recurring-transfers" style="border-left:3px solid var(--primary);">
     <div class="card-header" style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
-        <h3 style="margin:0;"><i class="bi bi-arrow-repeat" style="color:var(--primary);"></i> Virements permanents</h3>
+        <h3 class="m-0"><i class="bi bi-arrow-repeat" style="color:var(--primary);"></i> Virements permanents</h3>
         @php $activeCount = count(array_filter($recurringTransfers ?? [], fn($r) => ($r['status'] ?? '') === 'active')); @endphp
         @if ($activeCount > 0)
             <span class="badge" style="background:var(--primary);color:#fff;">{!! $activeCount !!} actif{!! $activeCount > 1 ? 's' : '' !!}</span>
@@ -14,10 +14,10 @@
     </div>
     <div class="card-body" style="{!! empty($recurringTransfers) ? 'padding:1.5rem;' : 'padding:0;' !!}">
         @if (empty($recurringTransfers))
-            <div style="text-align:center;color:var(--text-muted);padding:1rem 0;">
+            <div class="empty-inline-center">
                 <i class="bi bi-arrow-repeat" style="font-size:1.8rem;opacity:0.25;display:block;margin-bottom:0.5rem;"></i>
                 Aucun virement permanent lié à ce compte.
-                <div style="margin-top:0.75rem;">
+                <div class="mt-075">
                     <a href="/transfers/create" class="btn btn-primary btn-sm">
                         <i class="bi bi-plus-lg"></i> Créer un virement récurrent
                     </a>
@@ -25,7 +25,7 @@
             </div>
         @else
         <div class="table-responsive">
-            <table class="table" id="recurring-transfers-table" style="margin:0;">
+            <table class="table m-0" id="recurring-transfers-table">
                 <thead>
                     <tr>
                         <th>Sens</th>
@@ -99,8 +99,8 @@
                         </td>
                         <td>
                             @if (($r['status'] ?? '') === 'active' && ($isOwner || $isModerator))
-                            <form method="POST" action="/transfers/recurring/{!! (int) $r['id'] !!}/cancel"
-                                  style="display:inline"
+                            <form class="d-inline" method="POST" action="/transfers/recurring/{!! (int) $r['id'] !!}/cancel"
+                                 
                                   onsubmit="return confirm('Annuler ce virement récurrent #{!! (int) $r['id'] !!} ?')">
                                 @csrf
                                 <input type="hidden" name="redirect_to" value="/accounts/{!! (int) $account['id'] !!}#recurring-transfers">

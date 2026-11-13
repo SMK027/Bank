@@ -4,7 +4,7 @@
 <div id="split-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1050;align-items:center;justify-content:center;">
     <div class="card" style="max-width:540px;width:100%;margin:1rem;max-height:90vh;display:flex;flex-direction:column;">
         <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
-            <h3 style="margin:0;"><i class="bi bi-people-fill"></i> Répartir la dépense</h3>
+            <h3 class="m-0"><i class="bi bi-people-fill"></i> Répartir la dépense</h3>
             <button type="button" class="btn btn-outline btn-sm" onclick="closeSplitModal()" style="padding:0.2rem 0.5rem;">
                 <i class="bi bi-x-lg"></i>
             </button>
@@ -14,17 +14,17 @@
 
             <!-- Résumé montants -->
             <div style="display:flex;gap:0.75rem;margin-bottom:1.1rem;flex-wrap:wrap;">
-                <div style="background:var(--bg-secondary,#f3f4f6);border-radius:var(--border-radius-sm);padding:0.45rem 0.85rem;flex:1;min-width:100px;">
-                    <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.03em;">Total</div>
-                    <div style="font-weight:700;font-size:0.95rem;" id="split-total-amount"></div>
+                <div class="info-tile">
+                    <div class="mini-label">Total</div>
+                    <div class="mini-value" id="split-total-amount"></div>
                 </div>
-                <div style="background:var(--bg-secondary,#f3f4f6);border-radius:var(--border-radius-sm);padding:0.45rem 0.85rem;flex:1;min-width:100px;">
-                    <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.03em;">Réparti</div>
-                    <div style="font-weight:700;font-size:0.95rem;" id="split-assigned-amount"></div>
+                <div class="info-tile">
+                    <div class="mini-label">Réparti</div>
+                    <div class="mini-value" id="split-assigned-amount"></div>
                 </div>
-                <div style="background:var(--bg-secondary,#f3f4f6);border-radius:var(--border-radius-sm);padding:0.45rem 0.85rem;flex:1;min-width:100px;">
-                    <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.03em;">Restant</div>
-                    <div style="font-weight:700;font-size:0.95rem;" id="split-remaining-amount"></div>
+                <div class="info-tile">
+                    <div class="mini-label">Restant</div>
+                    <div class="mini-value" id="split-remaining-amount"></div>
                 </div>
             </div>
 
@@ -40,7 +40,7 @@
                        autocomplete="off"
                        style="padding-right:2.2rem;">
                 <div id="split-search-dropdown"
-                     style="display:none;position:absolute;z-index:200;background:#fff;border:1px solid var(--gray-light);border-radius:var(--border-radius-sm);width:100%;box-shadow:var(--shadow);max-height:200px;overflow-y:auto;">
+                     style="display:none;position:absolute;z-index:200;background:var(--surface);border:1px solid var(--gray-light);border-radius:var(--border-radius-sm);width:100%;box-shadow:var(--shadow);max-height:200px;overflow-y:auto;">
                 </div>
                 <div id="split-search-hint" style="font-size:0.78rem;color:var(--text-muted);margin-top:0.2rem;display:none;">
                     Cet utilisateur n'est pas dans vos amis. <a href="/friends">Ajouter des amis</a>.
@@ -214,7 +214,7 @@
                         var alreadyAdded = !!selectedUsers[u.id];
                         item.style.cssText = 'padding:0.45rem 0.75rem;cursor:pointer;display:flex;align-items:center;gap:0.5rem;'
                             + (alreadyAdded ? 'opacity:0.45;' : '');
-                        item.innerHTML = '<i class="bi bi-person-check" style="color:var(--success);"></i><span style="flex:1;">' + u.username + '</span>'
+                        item.innerHTML = '<i class="bi bi-person-check" style="color:var(--success);"></i><span class="flex-1">' + u.username + '</span>'
                             + (alreadyAdded ? '<span style="font-size:0.75em;color:var(--text-muted);">Déjà ajouté</span>' : '');
 
                         if (!alreadyAdded) {

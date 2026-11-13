@@ -19,7 +19,7 @@
         Ces identifiants ne seront affichés qu'<strong>une seule fois</strong>. Conservez-les en lieu sûr.
         Le secret n'est <em>jamais</em> stocké en clair côté plateforme.
     </p>
-    <table class="table" style="background:#fff;">
+    <table class="table" style="background:var(--surface);">
         <tr>
             <th style="width:160px;">Nom</th>
             <td>{{ $newCredentials['name'] }}</td>

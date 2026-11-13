@@ -177,7 +177,7 @@ $statusLabels = [
                 >
                 <input type="hidden" name="recipient_id" id="pr-recipient-id" required>
                 <input type="hidden" name="recipient_search" id="pr-recipient-search">
-                <div id="pr-autocomplete" style="display:none;position:absolute;z-index:100;background:#fff;border:1px solid var(--gray-light);border-radius:var(--border-radius-sm);min-width:260px;box-shadow:var(--shadow);">
+                <div id="pr-autocomplete" style="display:none;position:absolute;z-index:100;background:var(--surface);border:1px solid var(--gray-light);border-radius:var(--border-radius-sm);min-width:260px;box-shadow:var(--shadow);">
                 </div>
                 <div id="pr-recipient-selected" style="display:none;margin-top:0.4rem;">
                     <span class="badge badge-success" id="pr-recipient-badge"></span>

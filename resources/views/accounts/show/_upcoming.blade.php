@@ -6,7 +6,7 @@
 @php $totalUpcomingCount = count($pendingTransactions) + count($upcomingDebits) + count($pendingDeferredDebits ?? []) + count($upcomingLoanInstallments ?? []) + count($pendingChecks ?? []); @endphp
 <div class="card mt-2" style="border-left: 3px solid var(--warning, #f59e0b);">
     <div class="card-header" style="display:flex;align-items:center;gap:0.6rem;">
-        <h3 style="margin:0;"><i class="bi bi-clock" style="color:var(--warning,#f59e0b);"></i> Opérations à venir</h3>
+        <h3 class="m-0"><i class="bi bi-clock text-warning"></i> Opérations à venir</h3>
         @if ($hasUpcoming || $hasPendingChecks)
             <span class="badge" style="background:var(--warning,#f59e0b);color:#fff;">
                 {!! $totalUpcomingCount !!}
@@ -21,14 +21,14 @@
             @if ($hasPendingChecks)
             <!-- Chèques émis en attente d'encaissement -->
             <h4 style="margin-bottom:0.6rem;font-size:0.95rem;display:flex;align-items:center;gap:0.4rem;">
-                <i class="bi bi-journal-check" style="color:var(--warning,#f59e0b);"></i>
+                <i class="bi bi-journal-check text-warning"></i>
                 Chèques en attente d'encaissement
                 <span class="badge" style="background:var(--warning,#f59e0b);color:#fff;font-size:0.75em;">{!! count($pendingChecks) !!}</span>
                 <a href="/checkbooks" class="text-small text-muted" style="margin-left:auto;font-weight:400;text-decoration:none;">
                     <i class="bi bi-journal-check"></i> Gérer les chéquiers
                 </a>
             </h4>
-            <div class="table-responsive" style="margin-bottom:1.25rem;">
+            <div class="table-responsive mb-125">
                 <table class="table table-sm">
                     <thead>
                         <tr>
@@ -38,7 +38,7 @@
                             <th>Montant</th>
                             <th>Émis le</th>
                             @if ($isOwner || $isGuardian || $isModerator)
-                            <th style="text-align:right;">Actions</th>
+                            <th class="text-right">Actions</th>
                             @endif
                         </tr>
                     </thead>
@@ -53,7 +53,7 @@
                         </td>
                         <td class="text-muted text-small">{!! date('d/m/Y', strtotime($pchk['created_at'])) !!}</td>
                         @if ($isOwner || $isGuardian || $isModerator)
-                        <td style="text-align:right;">
+                        <td class="text-right">
                             <div class="btn-group btn-group-sm">
                                 <form method="POST"
                                       action="/accounts/{!! (int) $account['id'] !!}/checks/{!! (int) $pchk['id'] !!}/confirm">
@@ -85,11 +85,11 @@
 
             @if (!empty($pendingTransactions))
             <!-- Transactions programmées (income / expense programmés) -->
-            <h4 style="margin-bottom:0.6rem;font-size:0.95rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;">
+            <h4 class="subsection-title">
                 <i class="bi bi-calendar-event"></i> Débits / Crédits programmés
                 <span class="badge badge-secondary">{!! count($pendingTransactions) !!}</span>
             </h4>
-            <div class="table-responsive" style="margin-bottom:1.25rem;">
+            <div class="table-responsive mb-125">
                 <table class="table" id="pending-tx-table">
                     <thead>
                         <tr>
@@ -105,11 +105,11 @@
                     <tbody>
                         @foreach ($pendingTransactions as $t)
                             @php $tIsTpe = \App\Repositories\TransactionRepository::isModerationOnly($t); @endphp
-                            <tr style="opacity:0.85;font-style:italic;">
+                            <tr class="text-note">
                                 <td>
-                                    <i class="bi bi-clock" style="color:var(--warning,#f59e0b);"></i>
+                                    <i class="bi bi-clock text-warning"></i>
                                     {!! date('d/m/Y H:i', strtotime($t['scheduled_at'])) !!}
-                                    <br><small class="text-muted" style="font-style:normal;">Créée le {!! date('d/m/Y', strtotime($t['created_at'])) !!}</small>
+                                    <br><small class="text-muted fs-normal">Créée le {!! date('d/m/Y', strtotime($t['created_at'])) !!}</small>
                                 </td>
                                 <td>
                                     @if ($t['type'] === 'income')
@@ -141,8 +141,8 @@
                                     </span>
                                     @endif
                                     @elseif ($isModerator && !in_array((int) $t['id'], $linkedTxIds ?? []))
-                                    <form method="POST" action="/accounts/{!! (int) $account['id'] !!}/transactions/{!! (int) $t['id'] !!}/delete"
-                                          style="display:inline">
+                                    <form class="d-inline" method="POST" action="/accounts/{!! (int) $account['id'] !!}/transactions/{!! (int) $t['id'] !!}/delete"
+                                         >
                                         @csrf
                                         <button type="submit" class="btn btn-outline-danger btn-sm"
                                                 onclick="return confirm('Supprimer cette opération programmée ?')">
@@ -164,7 +164,7 @@
 
             @if (!empty($upcomingDebits))
             <!-- Prélèvements planifiés (compte débité ou émetteur d'un mandat) -->
-            <h4 style="margin-bottom:0.6rem;font-size:0.95rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;">
+            <h4 class="subsection-title">
                 <i class="bi bi-bank"></i> Prélèvements planifiés
                 <span class="badge badge-secondary">{!! count($upcomingDebits) !!}</span>
             </h4>
@@ -187,14 +187,14 @@
                                 $isCredit = ($d['direction'] ?? 'debit') === 'credit';
                             
 @endphp
-                            <tr style="opacity:0.85;font-style:italic;">
+                            <tr class="text-note">
                                 <td>
                                     @if ($isDue)
-                                        <i class="bi bi-hourglass-split" style="color:var(--danger);"></i>
-                                        <strong style="color:var(--danger);">{!! date('d/m/Y H:i', strtotime($d['scheduled_at'])) !!}</strong>
-                                        <br><small class="text-danger" style="font-style:normal;">En attente d'exécution</small>
+                                        <i class="bi bi-hourglass-split text-danger"></i>
+                                        <strong class="text-danger">{!! date('d/m/Y H:i', strtotime($d['scheduled_at'])) !!}</strong>
+                                        <br><small class="text-danger fs-normal">En attente d'exécution</small>
                                     @else
-                                        <i class="bi bi-clock" style="color:var(--warning,#f59e0b);"></i>
+                                        <i class="bi bi-clock text-warning"></i>
                                         {!! date('d/m/Y H:i', strtotime($d['scheduled_at'])) !!}
                                     @endif
                                 </td>
@@ -222,11 +222,11 @@
 
             @if (!empty($upcomingLoanInstallments))
             <!-- Échéances de crédit à venir -->
-            <h4 style="margin-bottom:0.6rem;font-size:0.95rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;">
+            <h4 class="subsection-title">
                 <i class="bi bi-cash-coin"></i> Mensualités de crédit
                 <span class="badge badge-secondary">{!! count($upcomingLoanInstallments) !!}</span>
             </h4>
-            <div class="table-responsive" style="margin-bottom:1.25rem;">
+            <div class="table-responsive mb-125">
                 <table class="table" id="upcoming-installments-table">
                     <thead>
                         <tr>
@@ -243,14 +243,14 @@
                             $typeInfo  = $loanTypes[$inst['loan_type']] ?? null;
                         
 @endphp
-                        <tr style="opacity:0.85;font-style:italic;">
+                        <tr class="text-note">
                             <td>
                                 @if ($isDue)
-                                    <i class="bi bi-hourglass-split" style="color:var(--danger);"></i>
-                                    <strong style="color:var(--danger);">{!! date('d/m/Y', strtotime($inst['due_date'])) !!}</strong>
-                                    <br><small class="text-danger" style="font-style:normal;">En attente de prélèvement</small>
+                                    <i class="bi bi-hourglass-split text-danger"></i>
+                                    <strong class="text-danger">{!! date('d/m/Y', strtotime($inst['due_date'])) !!}</strong>
+                                    <br><small class="text-danger fs-normal">En attente de prélèvement</small>
                                 @else
-                                    <i class="bi bi-clock" style="color:var(--warning,#f59e0b);"></i>
+                                    <i class="bi bi-clock text-warning"></i>
                                     {!! date('d/m/Y', strtotime($inst['due_date'])) !!}
                                 @endif
                             </td>
@@ -261,7 +261,7 @@
                                 @else
                                     {!! htmlspecialchars($inst['loan_type']) !!}
                                 @endif
-                                <br><small class="text-muted" style="font-style:normal;">Crédit #{!! (int)$inst['loan_id'] !!}</small>
+                                <br><small class="text-muted fs-normal">Crédit #{!! (int)$inst['loan_id'] !!}</small>
                             </td>
                             <td class="text-right font-bold text-danger">
                                 -{!! fmt_amount_smart((float)$inst['amount']) !!} €
@@ -324,7 +324,7 @@
                         Total : {!! fmt_amount_smart($groupTotal) !!} {{ $account['currency'] }}
                     </span>
                 </h5>
-            <div class="table-responsive" style="margin-bottom:1.25rem;">
+            <div class="table-responsive mb-125">
                 <table class="table dd-table" id="deferred-debits-table-{{ $groupKey }}">
                     <thead>
                         <tr>
@@ -348,21 +348,21 @@
                                 if ($ddIsTpe && !is_moderator()) { $ddLocked = true; }
                             
 @endphp
-                            <tr style="opacity:0.85;font-style:italic;">
+                            <tr class="text-note">
                                 <td>
                                     @if ($ddLocked)
-                                        <i class="bi bi-credit-card" style="color:var(--info,#3b82f6);"></i>
+                                        <i class="bi bi-credit-card text-info"></i>
                                         {{ date('d/m/Y H:i', strtotime($dd['operation_date'])) }}
                                     @else
-                                    <form method="POST" action="/accounts/{!! (int) $account['id'] !!}/deferred-debits/{!! (int) $dd['id'] !!}/edit"
-                                          style="display:flex;align-items:center;gap:0.3rem;">
+                                    <form class="inline-flex-row" method="POST" action="/accounts/{!! (int) $account['id'] !!}/deferred-debits/{!! (int) $dd['id'] !!}/edit"
+                                         >
                                         @csrf
                                         <i class="bi bi-credit-card" style="color:var(--info,#3b82f6);flex-shrink:0;"></i>
                                         <input type="text" name="operation_date"
                                                value="{{ date('d/m/Y H:i', strtotime($dd['operation_date'])) }}"
                                                placeholder="jj/mm/aaaa hh:mm"
                                                style="font-size:0.78rem;padding:0.2rem 0.4rem;border:1px solid var(--border-color);border-radius:4px;background:var(--input-bg,#fff);color:var(--text-color);width:125px">
-                                        <button type="submit" class="btn btn-outline btn-sm" style="padding:0.15rem 0.35rem;font-size:0.72rem;" title="Modifier la date d'opération">
+                                        <button type="submit" class="btn btn-outline btn-sm btn-xs" title="Modifier la date d'opération">
                                             <i class="bi bi-check-lg"></i>
                                         </button>
                                     </form>
@@ -373,13 +373,13 @@
                                         <i class="bi bi-lock" style="color:var(--text-muted);"></i>
                                         {{ date('d/m/Y', strtotime($dd['period_end_date'])) }}
                                         @if ($ddIsTpe)
-                                            <br><small class="text-muted" style="font-style:normal;" title="Opération TPE — gérée par la modération">Gérée par la modération</small>
+                                            <br><small class="text-muted fs-normal" title="Opération TPE — gérée par la modération">Gérée par la modération</small>
                                         @else
-                                            <br><small class="text-muted" style="font-style:normal;" title="Verrouill&eacute; : plus de 7 jours apr&egrave;s la fin de p&eacute;riode">Verrouillé</small>
+                                            <br><small class="text-muted fs-normal" title="Verrouill&eacute; : plus de 7 jours apr&egrave;s la fin de p&eacute;riode">Verrouillé</small>
                                         @endif
                                     @else
-                                    <form method="POST" action="/accounts/{!! (int) $account['id'] !!}/deferred-debits/{!! (int) $dd['id'] !!}/edit"
-                                          style="display:flex;align-items:center;gap:0.3rem;">
+                                    <form class="inline-flex-row" method="POST" action="/accounts/{!! (int) $account['id'] !!}/deferred-debits/{!! (int) $dd['id'] !!}/edit"
+                                         >
                                         @csrf
                                         @if ($isDue)
                                             <i class="bi bi-hourglass-split" style="color:var(--danger);flex-shrink:0;"></i>
@@ -390,11 +390,11 @@
                                                value="{{ date('d/m/Y', strtotime($dd['period_end_date'])) }}"
                                                placeholder="jj/mm/aaaa"
                                                style="font-size:0.78rem;padding:0.2rem 0.4rem;border:1px solid var(--border-color);border-radius:4px;background:var(--input-bg,#fff);color:var(--text-color);width:95px">
-                                        <button type="submit" class="btn btn-outline btn-sm" style="padding:0.15rem 0.35rem;font-size:0.72rem;" title="Modifier la date de fin de période">
+                                        <button type="submit" class="btn btn-outline btn-sm btn-xs" title="Modifier la date de fin de période">
                                             <i class="bi bi-check-lg"></i>
                                         </button>
                                         @if ($isDue)
-                                            <br><small class="text-danger" style="font-style:normal;">En attente</small>
+                                            <br><small class="text-danger fs-normal">En attente</small>
                                         @endif
                                     </form>
                                     @endif
@@ -407,7 +407,7 @@
                                 </td>
                                 <td>
                                     @if (!empty($dd['card_id']))
-                                        <i class="bi bi-credit-card-2-front" style="color:var(--info,#3b82f6);" title="Carte associée"></i>
+                                        <i class="bi bi-credit-card-2-front text-info" title="Carte associée"></i>
                                     @endif
                                     {!! e($dd['comment'] ?? '') ?: '<span style="color:var(--text-muted)">—</span>' !!}
                                 </td>
@@ -420,8 +420,8 @@
                                         <i class="bi bi-shield-lock"></i> TPE
                                     </a>
                                     @elseif (!$ddLocked)
-                                    <form method="POST" action="/accounts/{!! (int) $account['id'] !!}/deferred-debits/{!! (int) $dd['id'] !!}/cancel"
-                                          style="display:inline">
+                                    <form class="d-inline" method="POST" action="/accounts/{!! (int) $account['id'] !!}/deferred-debits/{!! (int) $dd['id'] !!}/cancel"
+                                         >
                                         @csrf
                                         <button type="submit" class="btn btn-outline-danger btn-sm"
                                                 onclick="return confirm('Annuler cette opération à débit différé ?')"

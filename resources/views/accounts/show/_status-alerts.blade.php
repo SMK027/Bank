@@ -1,6 +1,6 @@
 @if ($isFrozen)
-<div class="alert alert-frozen" style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
-    <i class="bi bi-snow" style="font-size:1.4rem;"></i>
+<div class="alert alert-frozen alert-row">
+    <i class="bi bi-snow alert-icon-lg"></i>
     <div>
         <strong>Compte gelé.</strong>
         Les opérations sortantes et les virements débiteurs sont bloqués.
@@ -18,8 +18,8 @@
 @endif
 
 @if ($isDisabled)
-<div class="alert alert-danger" style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
-    <i class="bi bi-slash-circle" style="font-size:1.4rem;"></i>
+<div class="alert alert-danger alert-row">
+    <i class="bi bi-slash-circle alert-icon-lg"></i>
     <div>
         <strong>Compte en cours de résiliation.</strong>
         Désactivé le {!! date('d/m/Y', strtotime($account['disabled_at'] ?? '')) !!}.
@@ -41,8 +41,8 @@
 @endif
 
 @if (!empty($eventBlockedReason))
-<div class="alert alert-danger" style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
-    <i class="bi bi-calendar-x" style="font-size:1.4rem;"></i>
+<div class="alert alert-danger alert-row">
+    <i class="bi bi-calendar-x alert-icon-lg"></i>
     <div>
         <strong>Compte événementiel hors période.</strong>
         {{ $eventBlockedReason }}

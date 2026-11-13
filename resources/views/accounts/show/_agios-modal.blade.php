@@ -92,7 +92,7 @@
 
             <!-- Commentaire (commun aux deux modes) -->
             <div class="agios-comment-field" style="margin-top:1rem;">
-                <label>Commentaire <span style="font-weight:400;color:var(--text-muted)">(facultatif)</span></label>
+                <label>Commentaire <span class="label-hint">(facultatif)</span></label>
                 <input type="text" name="comment" maxlength="255"
                        placeholder="Agios — dépassement du découvert autorisé">
             </div>

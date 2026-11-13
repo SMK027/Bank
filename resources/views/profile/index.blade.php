@@ -293,7 +293,7 @@
      aria-label="QR Code agrandi"
      style="display:none;position:fixed;inset:0;z-index:9999;
             background:rgba(0,0,0,0.75);align-items:center;justify-content:center;">
-    <div style="position:relative;background:#fff;border-radius:12px;padding:1.5rem;
+    <div style="position:relative;background:var(--surface);border-radius:12px;padding:1.5rem;
                 box-shadow:0 8px 40px rgba(0,0,0,0.4);text-align:center;max-width:90vw;">
         <button id="qr-modal-close"
                 aria-label="Fermer"
