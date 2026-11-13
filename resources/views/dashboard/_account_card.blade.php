@@ -20,7 +20,7 @@ if ($isEvent)    { $classes[] = 'account-card--event'; }
 elseif ($isInternal) { $classes[] = 'account-card--internal'; }
 if (!empty($account['frozen'])) { $classes[] = 'account-frozen'; }
 @endphp
-<a href="/accounts/{!! (int) $account['id'] !!}" class="card-link" aria-label="{{ $account['name'] }} — solde {!! fmt_amount_smart($balance) !!} {{ $currency }}">
+<a href="/accounts/{!! (int) $account['id'] !!}" class="card-link" aria-label="{{ $account['name'] }} — solde {{ number_format((float) $balance, 2, ',', ' ') }} {{ $currency }}">
     <div class="{!! implode(' ', $classes) !!}">
         <div class="card-body">
             <div class="account-card__head">
@@ -94,7 +94,7 @@ if (!empty($account['frozen'])) { $classes[] = 'account-frozen'; }
             @if ($showPending || $showOverdraft || $isEvent || $showExpiry)
             <div class="account-card__meta">
                 @if ($showPending)
-                <div class="meta-row meta-pending"><span><i class="bi bi-clock" aria-hidden="true"></i> Solde à venir</span><strong>{!! fmt_amount_smart($future) !!} {{ $currency }}</strong></div>
+                <div class="meta-row meta-pending"><span><i class="bi bi-clock" aria-hidden="true"></i> Solde à venir</span><strong>{!! fmt_amount_smart($future) !!} {{ $currency }} <small>({{ $future > $balance ? '+' : '−' }}{{ number_format(abs($future - $balance), 2, ',', ' ') }})</small></strong></div>
                 @endif
                 @if ($showOverdraft)
                 <div class="meta-row"><span><i class="bi bi-shield-check" aria-hidden="true"></i> Découvert autorisé</span><strong>{!! fmt_amount_smart($overdraft) !!} {{ $currency }}</strong></div>

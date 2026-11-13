@@ -61,7 +61,7 @@
                         <span style="font-size:0.78rem;color:var(--text-muted)">#{!! $loan['id'] !!}</span>
                     </div>
                     <div style="font-size:0.83rem;color:var(--text-muted);margin-bottom:0.5rem;">
-                        Compte : {!! htmlspecialchars($loan['account_name'] ?? '—') !!}
+                        Compte : {!! htmlspecialchars($loan['account_name'] ?? 'compte supprimé') !!}
                         &bull; {!! number_format((float)$loan['annual_rate'], 2, ',', ' ') !!} % / an
                     </div>
                     <!-- Barre de progression remboursement -->

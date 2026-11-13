@@ -27,7 +27,7 @@ class LoanInstallmentRepository extends Repository
         self::STATUS_PAID      => 'Payée',
         self::STATUS_FAILED    => 'Échouée',
         self::STATUS_CANCELLED => 'Annulée',
-        self::STATUS_REFUNDED  => 'Remboursée',
+        self::STATUS_REFUNDED  => 'Paiement reversé',
     ];
 
     public const STATUS_BADGE = [

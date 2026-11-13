@@ -1291,6 +1291,11 @@ class PosController extends Controller
             $this->redirect('/moderation/pos-payments');
             return;
         }
+        if (($payment['operation'] ?? 'debit') !== 'debit') {
+            $this->setFlash('danger', 'Seul un paiement (débit) peut être remboursé, pas un remboursement.');
+            $this->redirect('/moderation/pos-payments');
+            return;
+        }
 
         // Débit différé encore en attente → impossible de rembourser partiellement
         $deferredId = (int) ($payment['deferred_debit_id'] ?? 0);

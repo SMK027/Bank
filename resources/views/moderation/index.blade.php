@@ -286,13 +286,13 @@
                                                 <button type="submit" class="btn btn-sm btn-outline-danger"
                                                         title="Désactiver le débit différé"
                                                         onclick="return confirm('Désactiver le débit différé pour « {{ addslashes($acc['name']) }} » ?')">
-                                                    <i class="bi bi-credit-card"></i> DD ✗
+                                                    <i class="bi bi-credit-card"></i> Désactiver débit différé
                                                 </button>
                                             @else
                                                 <button type="submit" class="btn btn-sm btn-outline"
                                                         title="Activer le débit différé"
                                                         onclick="return confirm('Activer le débit différé pour « {{ addslashes($acc['name']) }} » ?')">
-                                                    <i class="bi bi-credit-card"></i> DD ✓
+                                                    <i class="bi bi-credit-card"></i> Activer débit différé
                                                 </button>
                                             @endif
                                         </form>

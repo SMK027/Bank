@@ -260,8 +260,8 @@ foreach ($allCategories as $cat) {
                         <option value="">— Choisir une catégorie —</option>
                         @foreach ($expenseCategories as $cat => $emoji)
                             @php $current = $budgets[$cat] ?? null; @endphp
-                            <option value="{{ $cat }}" data-current="{!! $current !== null ? fmt_amount_smart($current) : '' !!}">
-                                {{ $emoji . ' ' . $cat }}{!! $current !== null ? ' — ' . fmt_amount_smart($current) . ' €/mois' : '' !!}
+                            <option value="{{ $cat }}" data-current="{{ $current !== null ? number_format((float) $current, 2, '.', '') : '' }}">
+                                {{ $emoji . ' ' . $cat }}{{ $current !== null ? ' — ' . number_format((float) $current, 2, ',', ' ') . ' €/mois' : '' }}
                             </option>
                         @endforeach
                     </select>
@@ -402,7 +402,7 @@ foreach ($allCategories as $cat) {
         sel.addEventListener('change', function () {
             var opt = sel.options[sel.selectedIndex];
             var cur = opt ? opt.getAttribute('data-current') : '';
-            input.value = cur ? cur.replace(',', '.') : '';
+            input.value = cur || '';
         });
     }
 })();

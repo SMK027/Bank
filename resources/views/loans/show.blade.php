@@ -29,7 +29,7 @@ $isActive  = $loan['status'] === Loan::STATUS_ACTIVE;
             <span style="font-size:1rem;font-weight:400;color:var(--text-muted)">#{!! (int)$loan['id'] !!}</span>
         </h1>
         <p class="page-description">
-            Compte : {!! htmlspecialchars($loan['account_name'] ?? '—') !!}
+            Compte : {!! htmlspecialchars($loan['account_name'] ?? 'compte supprimé') !!}
             &bull; {!! number_format((float)$loan['annual_rate'], 2, ',', ' ') !!} % annuel
         </p>
     </div>

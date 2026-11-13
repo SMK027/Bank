@@ -54,6 +54,8 @@
                 <i class="bi bi-clock" aria-hidden="true"></i>
                 <span>À venir</span>
                 <strong class="{{ $futureBalance < 0 ? 'is-negative' : '' }}">{!! fmt_amount_smart($futureBalance) !!} {{ $__cur }}</strong>
+                @php $__delta = $futureBalance - $balance; @endphp
+                @if (abs($__delta) > 0.001)<small>({{ $__delta > 0 ? '+' : '−' }}{{ number_format(abs($__delta), 2, ',', ' ') }})</small>@endif
             </div>
         @endif
     </div>
@@ -79,12 +81,12 @@
     <dl class="acct-metrics">
         <div class="acct-metric">
             <dt><i class="bi bi-arrow-down-left" aria-hidden="true"></i> Entrées</dt>
-            <dd class="text-success">+{!! fmt_amount_smart($totalIncome) !!}</dd>
+            <dd class="text-success">{!! $totalIncome > 0 ? '+' : '' !!}{!! fmt_amount_smart($totalIncome) !!}</dd>
             @if ($hasPending && $totalIncomeFuture > $totalIncome)<small>{!! fmt_amount_smart($totalIncomeFuture) !!} avec l'à-venir</small>@endif
         </div>
         <div class="acct-metric">
             <dt><i class="bi bi-arrow-up-right" aria-hidden="true"></i> Dépenses</dt>
-            <dd class="text-danger">−{!! fmt_amount_smart($totalExpense) !!}</dd>
+            <dd class="text-danger">{!! $totalExpense > 0 ? '−' : '' !!}{!! fmt_amount_smart($totalExpense) !!}</dd>
             @if ($hasPending && $totalExpenseFuture > $totalExpense)<small>{!! fmt_amount_smart($totalExpenseFuture) !!} avec l'à-venir</small>@endif
         </div>
         @if ($_od > 0)

@@ -313,7 +313,8 @@ $f = static fn(string $k): string => htmlspecialchars((string) ($filters[$k] ?? 
                         $cancelled        = !empty($p['cancelled_at']);
                         $failed           = ($p['status'] ?? '') === 'failed';
                         $deferred         = !empty($p['deferred_debit_id']);
-                        $cardLast4        = $cardsById[(int) ($p['card_id'] ?? 0)]['last4'] ?? '----';
+                        $cardLast4        = $cardsById[(int) ($p['card_id'] ?? 0)]['last4'] ?? null;
+                        $isRefundOp       = ($p['operation'] ?? 'debit') !== 'debit';
                         $pid              = (int) $p['id'];
                         $origAmount       = (float) $p['amount'];
                         $alreadyRefunded  = (float) ($refundsMap[$pid] ?? 0);
@@ -326,7 +327,16 @@ $f = static fn(string $k): string => htmlspecialchars((string) ($filters[$k] ?? 
                             <td>
                                 <span class="text-small">{!! date('d/m/Y H:i', strtotime($p['created_at'])) !!}</span>
                             </td>
-                            <td><code>**** {{ $cardLast4 }}</code></td>
+                            <td>
+                                @if ($cardLast4 !== null)
+                                    <code>**** {{ $cardLast4 }}</code>
+                                @else
+                                    <span class="text-muted text-small">Carte supprimée</span>
+                                @endif
+                                @if ($isRefundOp)
+                                    <br><span class="badge badge-info text-small">Remboursement</span>
+                                @endif
+                            </td>
                             <td>
                                 @if (!empty($p['account_id']))
                                     @if (!empty($p['client_name']))
@@ -336,7 +346,7 @@ $f = static fn(string $k): string => htmlspecialchars((string) ($filters[$k] ?? 
                                         {!! !empty($p['client_account_name']) ? e($p['client_account_name']) : '#' . (int) $p['account_id'] !!}
                                     </a>
                                 @else
-                                    <span class="text-muted">—</span>
+                                    <span class="text-muted text-small">Compte supprimé</span>
                                 @endif
                             </td>
                             <td>
@@ -382,7 +392,7 @@ $f = static fn(string $k): string => htmlspecialchars((string) ($filters[$k] ?? 
                                 @if (!$cancelled && !$failed)
                                     <div style="display:flex;flex-direction:column;gap:0.3rem;align-items:flex-end;">
 
-                                    @if ($refundable > 0.001)
+                                    @if ($refundable > 0.001 && !$isRefundOp)
                                         <!-- Remboursement partiel -->
                                         <details style="display:inline-block;text-align:left;">
                                             <summary class="btn btn-sm btn-warning" style="cursor:pointer;color:#000;">

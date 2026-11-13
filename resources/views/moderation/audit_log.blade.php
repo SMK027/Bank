@@ -197,44 +197,10 @@ $auditQueryString = function (array $overrides = []): string
                             @endif
                         </td>
                         <td>
-                            @php
- if (!empty($details)):
-                            $parts = [];
-                            $labelMap = [
-                                'name'           => 'Compte',
-                                'type'           => 'Type',
-                                'amount'         => 'Montant',
-                                'from_account'   => 'De',
-                                'to_account'     => 'Vers',
-                                'username'       => 'Utilisateur',
-                                'email'          => 'Email',
-                                'role'           => 'Rôle',
-                                'new_role'       => 'Nouveau rôle',
-                                'mandate'        => 'Mandat',
-                                'mandate_number' => 'Mandat',
-                                'transfer_id'    => 'Virement #',
-                                'account_id'     => 'Compte #',
-                                'reason'         => 'Motif',
-                                'interval_days'  => 'Intervalle (j)',
-                                'until'          => "Jusqu'au",
-                                'target_username'=> 'Cible',
-                                'shared_with'    => 'Partagé avec',
-                                'guardian'       => 'Tuteur',
-                                'minor'          => 'Mineur',
-                            ];
-                            foreach ($labelMap as $key => $lbl) {
-                                if (!empty($details[$key])) {
-                                    $val = $details[$key];
-                                    if ($key === 'amount') {
-                                        $val = number_format((float) $val, 2, ',', ' ') . ' €';
-                                    }
-                                    $parts[] = '<strong>' . e($lbl) . '</strong>&nbsp;' . e((string) $val);
-                                }
-                            }
-                            
-@endphp
+                            @if (!empty($details))
+                            @php $parts = \App\Repositories\AuditLogRepository::summarizeDetails($details); @endphp
                             <span class="text-muted text-small">
-                                {!! implode(' &nbsp;·&nbsp; ', $parts) !!}
+                                {!! $parts !!}
                             </span>
                             @endif
                         </td>

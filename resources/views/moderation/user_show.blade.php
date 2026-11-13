@@ -9,6 +9,7 @@
         'open' => 'Ouverte', 'in_progress' => 'En cours', 'pending' => 'En attente', 'resolved' => 'Résolue', 'closed' => 'Fermée', 'rejected' => 'Refusée',
         'accepted' => 'Accepté', 'closed_loan' => 'Soldé', 'paid' => 'Soldé', 'disbursed' => 'Versé',
     ][$st ?? ''] ?? ($st ?? '—');
+    $frLoan = fn (?string $st) => \App\Repositories\LoanRepository::STATUS_LABELS[$st ?? ''] ?? $fr($st);
     $statusBadge = ['active' => ['badge-success', 'Actif'], 'suspended' => ['badge-warning', 'Suspendu'], 'banned' => ['badge-danger', 'Banni']][$status] ?? ['badge-neutral', $status];
 @endphp
 
@@ -134,7 +135,7 @@
                     @foreach ($loans as $l)
                         <li><i class="bi bi-cash-coin" aria-hidden="true"></i>
                             <a href="/moderation/loans/{{ (int) $l['id'] }}">Crédit #{{ (int) $l['id'] }} · {!! fmt_amount_smart((float) $l['amount']) !!}</a>
-                            <span class="badge badge-neutral">{{ $fr($l['status']) }}</span></li>
+                            <span class="badge badge-neutral">{{ $frLoan($l['status']) }}</span></li>
                     @endforeach
                 </ul>
             @endif
@@ -172,7 +173,7 @@
                     <td class="nowrap">{{ date('d/m/Y H:i', strtotime($e['created_at'])) }}</td>
                     <td><span class="badge {{ \App\Repositories\AuditLogRepository::badgeClass($e['action']) }}">{{ \App\Repositories\AuditLogRepository::label($e['action']) }}</span></td>
                     <td>{{ $e['actor_name'] ?? 'Système' }}</td>
-                    <td class="text-muted text-small">{{ \Illuminate\Support\Str::limit(collect(json_decode($e['details'] ?? '[]', true) ?: [])->map(fn ($v, $k) => $k . ' : ' . (is_scalar($v) ? $v : json_encode($v, JSON_UNESCAPED_UNICODE)))->implode(' · '), 120) }}</td>
+                    <td class="text-muted text-small">{!! \App\Repositories\AuditLogRepository::summarizeDetails(json_decode($e['details'] ?? '[]', true) ?: []) !!}</td>
                 </tr>
             @endforeach
             </tbody>

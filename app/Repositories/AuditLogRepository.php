@@ -172,6 +172,37 @@ class AuditLogRepository extends Repository
         'account.unfreeze'         => 'Compte dégelé',
         'account.control_start'    => 'Prise de main compte activée',
         'account.control_stop'     => 'Prise de main compte désactivée',
+        'account.disable'          => 'Compte désactivé (résiliation)',
+        'account.enable'           => 'Compte réactivé',
+        'account.close'            => 'Compte clôturé',
+        'account.force_close'      => 'Clôture forcée des comptes désactivés',
+        'account.force_close_failed' => 'Échec de clôture forcée',
+        'account.agios'            => 'Agios prélevés',
+        'account.moderation_tx'    => 'Opération de modération',
+        'account.hide'             => 'Compte masqué au titulaire',
+        'account.show'             => 'Compte rendu visible au titulaire',
+        'account.deferred_debit_toggle' => 'Débit différé activé/désactivé',
+        'mandate.reschedule'       => 'Mandat reprogrammé',
+        'direct_debit.reschedule'  => 'Prélèvement reprogrammé',
+        'recurring_transfer.reschedule' => 'Virement récurrent reprogrammé',
+        'deferred_debit.exec'      => 'Débit différé exécuté',
+        'loan.installment_refunded'  => 'Échéance de crédit reversée',
+        'loan.installment_rescheduled' => 'Échéance de crédit reprogrammée',
+        'loan.installment_penalty_updated' => 'Pénalité d\'échéance modifiée',
+        'loan.cancelled'           => 'Crédit annulé',
+        'loan.reassigned'          => 'Crédit réaffecté à un autre compte',
+        'card.toggle_status'       => 'Carte bloquée/débloquée',
+        'card.override_spent'      => 'Montant dépensé de la carte corrigé',
+        'card.reset_spent'         => 'Plafond de carte remis à zéro',
+        'checkbook_created'        => 'Chéquier commandé',
+        'checkbook_opposed'        => 'Opposition sur chéquier',
+        'check_cashed'             => 'Chèque encaissé',
+        'check_opposed'            => 'Opposition sur chèque',
+        'overdraft_authorization.create' => 'Autorisation de dépassement accordée',
+        'overdraft_authorization.revoke' => 'Autorisation de dépassement révoquée',
+        'pos.disable'              => 'TPE désactivé',
+        'pos.enable'               => 'TPE réactivé',
+        'test.debug'               => 'Test (débogage)',
         'event_schedule.create'    => 'Événement planifié',
         'transaction.create'       => 'Transaction créée',
         'transaction.delete'       => 'Transaction supprimée',
@@ -426,6 +457,60 @@ class AuditLogRepository extends Repository
     {
         $category = explode('.', $action)[0] ?? '';
         return self::BADGE_CLASSES[$category] ?? 'bg-secondary';
+    }
+
+    /** Libellés des clés de détails d'audit. */
+    public const DETAIL_LABELS = [
+        'name'            => 'Compte',
+        'type'            => 'Type',
+        'amount'          => 'Montant',
+        'category'        => 'Catégorie',
+        'comment'         => 'Commentaire',
+        'tiers'           => 'Tiers',
+        'from_account'    => 'De',
+        'to_account'      => 'Vers',
+        'username'        => 'Utilisateur',
+        'email'           => 'Email',
+        'role'            => 'Rôle',
+        'new_role'        => 'Nouveau rôle',
+        'mandate'         => 'Mandat',
+        'mandate_number'  => 'Mandat',
+        'transfer_id'     => 'Virement #',
+        'account_id'      => 'Compte #',
+        'loan_id'         => 'Crédit #',
+        'reason'          => 'Motif',
+        'interval_days'   => 'Intervalle (j)',
+        'until'           => "Jusqu'au",
+        'target_username' => 'Cible',
+        'shared_with'     => 'Partagé avec',
+        'guardian'        => 'Tuteur',
+        'minor'           => 'Mineur',
+    ];
+
+    /**
+     * Résumé HTML (échappé) des détails d'une entrée d'audit : clés connues
+     * traduites, valeurs vides/nulles omises, autres clés affichées telles quelles.
+     */
+    public static function summarizeDetails(array $details): string
+    {
+        $parts = [];
+        foreach ($details as $key => $val) {
+            if ($val === null || $val === '' || $val === []) {
+                continue;
+            }
+            if ($key === 'amount' && is_numeric($val)) {
+                $val = number_format((float) $val, 2, ',', ' ') . ' €';
+            } elseif ($key === 'type' && in_array($val, ['income', 'expense'], true)) {
+                $val = $val === 'income' ? 'Entrée' : 'Dépense';
+            } elseif (is_bool($val)) {
+                $val = $val ? 'oui' : 'non';
+            } elseif (!is_scalar($val)) {
+                $val = json_encode($val, JSON_UNESCAPED_UNICODE);
+            }
+            $label   = self::DETAIL_LABELS[$key] ?? ucfirst(str_replace('_', ' ', (string) $key));
+            $parts[] = '<strong>' . e($label) . '</strong>&nbsp;' . e((string) $val);
+        }
+        return implode(' &nbsp;·&nbsp; ', $parts);
     }
 
     /** Retourne le libellé lisible d'un type d'action. */
