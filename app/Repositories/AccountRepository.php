@@ -451,34 +451,26 @@ class AccountRepository extends Repository
 
     public function getBalance(int $accountId): float
     {
-        $transactionModel = new TransactionRepository();
-        $transactions = $transactionModel->findBy(['account_id' => $accountId]);
-        $balance = 0.0;
-        foreach ($transactions as $t) {
-            if (TransactionRepository::isPending($t)) {
-                continue;
-            }
-            if ($t['type'] === 'income') {
-                $balance += (float) $t['amount'];
-            } else {
-                $balance -= (float) $t['amount'];
-            }
-        }
-        return $balance;
+        // Agrégat SQL (au lieu de charger toutes les opérations en mémoire) ;
+        // une opération programmée n'est comptée qu'une fois sa date passée.
+        $stmt = $this->getPdo()->prepare(
+            "SELECT COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE -amount END), 0)
+             FROM transactions
+             WHERE account_id = ? AND (scheduled_at IS NULL OR scheduled_at <= ?)"
+        );
+        $stmt->execute([$accountId, date('Y-m-d H:i:s')]);
+        return (float) $stmt->fetchColumn();
     }
 
     public function getFutureBalance(int $accountId): float
     {
-        $transactionModel = new TransactionRepository();
-        $transactions = $transactionModel->findBy(['account_id' => $accountId]);
-        $balance = 0.0;
-        foreach ($transactions as $t) {
-            if ($t['type'] === 'income') {
-                $balance += (float) $t['amount'];
-            } else {
-                $balance -= (float) $t['amount'];
-            }
-        }
+        // Toutes les opérations, programmées comprises (agrégat SQL)
+        $stmt = $this->getPdo()->prepare(
+            "SELECT COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE -amount END), 0)
+             FROM transactions WHERE account_id = ?"
+        );
+        $stmt->execute([$accountId]);
+        $balance = (float) $stmt->fetchColumn();
 
         // Déduire les prélèvements planifiés non encore exécutés
         $directDebitModel = new DirectDebitRepository();

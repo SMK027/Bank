@@ -366,26 +366,25 @@ class TransactionRepository extends Repository
 
     public function getTotalIncome(int $accountId, bool $currentOnly = false): float
     {
-        $transactions = $this->findBy(['account_id' => (string) $accountId]);
-        $total = 0.0;
-        foreach ($transactions as $t) {
-            if ($t['type'] === 'income' && (!$currentOnly || !self::isPending($t))) {
-                $total += (float) $t['amount'];
-            }
-        }
-        return $total;
+        return $this->sumByType($accountId, 'income', $currentOnly);
     }
 
     public function getTotalExpense(int $accountId, bool $currentOnly = false): float
     {
-        $transactions = $this->findBy(['account_id' => (string) $accountId]);
-        $total = 0.0;
-        foreach ($transactions as $t) {
-            if ($t['type'] === 'expense' && (!$currentOnly || !self::isPending($t))) {
-                $total += (float) $t['amount'];
-            }
+        return $this->sumByType($accountId, 'expense', $currentOnly);
+    }
+
+    private function sumByType(int $accountId, string $type, bool $currentOnly): float
+    {
+        $sql    = "SELECT COALESCE(SUM(amount), 0) FROM `{$this->table}` WHERE account_id = ? AND type = ?";
+        $params = [$accountId, $type];
+        if ($currentOnly) {
+            $sql     .= ' AND (scheduled_at IS NULL OR scheduled_at <= ?)';
+            $params[] = date('Y-m-d H:i:s');
         }
-        return $total;
+        $stmt = $this->getPdo()->prepare($sql);
+        $stmt->execute($params);
+        return (float) $stmt->fetchColumn();
     }
 
     /**

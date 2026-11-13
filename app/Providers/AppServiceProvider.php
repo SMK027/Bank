@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use Illuminate\Database\Events\ConnectionEstablished;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -16,6 +18,16 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->relaxWarningsInProduction();
+
+        // Les dates sont écrites en heure locale (Europe/Paris) par PHP, mais le
+        // serveur MariaDB peut être en UTC : NOW(), CURDATE() et les valeurs par
+        // défaut des colonnes divergeaient alors d'une à deux heures. On aligne
+        // la session SQL sur le décalage courant de PHP (heure d'été comprise).
+        Event::listen(ConnectionEstablished::class, function (ConnectionEstablished $event) {
+            if (in_array($event->connection->getDriverName(), ['mysql', 'mariadb'], true)) {
+                $event->connection->statement('SET time_zone = ?', [(new \DateTimeImmutable())->format('P')]);
+            }
+        });
 
         // Message flash : lu (et retiré de la session) au premier rendu d'une
         // page, y compris lorsqu'il a été posé pendant la requête courante.
