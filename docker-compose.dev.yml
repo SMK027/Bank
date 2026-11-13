@@ -29,6 +29,7 @@ services:
       - DB_DATABASE=${DB_DATABASE:-bankapp}
       - DB_USERNAME=${DB_USERNAME:-bankapp}
       - DB_PASSWORD=${DB_PASSWORD:-bankapp_secret}
+      - MAIL_MAILER=smtp
       - MAIL_HOST=mailpit
       - MAIL_PORT=1025
       - MAIL_FROM_ADDRESS=noreply@bankapp.local
