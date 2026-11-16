@@ -212,6 +212,7 @@ class AuditLogRepository extends Repository
         'transfer.cancel'          => 'Virement annulé',
         'transfer.execute_now'     => 'Virement planifié exécuté par anticipation',
         'transfer.reschedule'      => 'Virement planifié replanifié',
+        'transfer.repair_cancelled_scheduled' => 'Réparation d\'un virement planifié annulé avant correctif',
         'transfer_recurring.create'  => 'Virement récurrent créé',
         'transfer_recurring.cancel'  => 'Virement récurrent annulé',
         'transfer_recurring.execute' => 'Virement récurrent exécuté',
