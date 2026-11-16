@@ -179,6 +179,8 @@ Route::post('/supervisor/bypass', [SupervisorController::class, 'bypassAuthentic
 Route::get('/supervisor/bypass/replay', [SupervisorController::class, 'bypassReplay']);
 Route::get('/moderation/transfers', [ModerationController::class, 'transfers'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/transfers/{id}/cancel', [ModerationController::class, 'cancelTransfer'])->middleware(['bank.auth', 'moderator']);
+Route::post('/moderation/transfers/{id}/execute', [ModerationController::class, 'executeScheduledTransfer'])->middleware(['bank.auth', 'moderator']);
+Route::post('/moderation/transfers/{id}/reschedule', [ModerationController::class, 'rescheduleTransfer'])->middleware(['bank.auth', 'moderator']);
 Route::get('/moderation/users', [ModerationController::class, 'users'])->middleware(['bank.auth', 'moderator']);
 Route::get('/moderation/users/{id}', [ModerationUserController::class, 'show'])->whereNumber('id')->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/users/{id}/birth-date', [ModerationUserController::class, 'updateBirthDate'])->whereNumber('id')->middleware(['bank.auth', 'moderator']);

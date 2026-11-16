@@ -1174,6 +1174,13 @@ class ModerationController extends Controller
             return;
         }
 
+        // Virement planifié, pas encore exécuté : aucun argent n'a bougé, il n'y
+        // a rien à rembourser. On retire ses opérations en attente.
+        if (($transfer['status'] ?? '') === TransferRepository::STATUS_SCHEDULED) {
+            $this->cancelScheduledTransfer($transfer);
+            return;
+        }
+
         $moderatorId = $this->getCurrentUserId();
         $amount      = (float) $transfer['amount'];
         $motif       = 'Annulation virement #' . $transferId;
@@ -1242,6 +1249,156 @@ class ModerationController extends Controller
         }
 
         $this->setFlash('success', 'Virement #' . $transferId . ' annulé avec succès. Les soldes ont été rétablis.');
+        $this->redirect('/moderation/transfers');
+    }
+
+    // ── Virements planifiés non exécutés : gestion manuelle ─────────────
+
+    /**
+     * Charge un virement encore planifié (non exécuté) ou interrompt la requête.
+     */
+    private function findScheduledTransferOrFail(int $transferId): array
+    {
+        $transfer = $this->transferModel->find($transferId);
+        if (!$transfer || ($transfer['status'] ?? '') !== TransferRepository::STATUS_SCHEDULED) {
+            $this->setFlash('danger', 'Virement introuvable ou déjà traité : seul un virement planifié non exécuté peut être géré ici.');
+            $this->redirect('/moderation/transfers');
+        }
+        return $transfer;
+    }
+
+    /** Identifiants des opérations encore en attente d'un virement planifié. */
+    private function pendingTransferTxIds(array $transfer): array
+    {
+        $ids = array_filter([(int) ($transfer['debit_tx_id'] ?? 0), (int) ($transfer['credit_tx_id'] ?? 0)]);
+        if (empty($ids)) {
+            return [];
+        }
+        return DB::table('transactions')->whereIn('id', $ids)->whereNotNull('scheduled_at')->pluck('id')->all();
+    }
+
+    /** Prévient les titulaires des deux comptes d'un virement. */
+    private function notifyTransferParties(array $transfer, string $type, string $title, string $body): void
+    {
+        $notified = [];
+        foreach ([(int) $transfer['from_account_id'], (int) $transfer['to_account_id']] as $accId) {
+            $acc = $this->accountModel->find($accId);
+            if (!$acc || isset($notified[(int) $acc['user_id']])) {
+                continue;
+            }
+            $notified[(int) $acc['user_id']] = true;
+            $this->notifyAccountOwner((int) $acc['user_id'], $accId, $type, $title, $body);
+        }
+    }
+
+    /**
+     * Annulation d'un virement planifié : ses opérations en attente sont
+     * retirées (aucune opération inverse, rien n'ayant été débité ni crédité).
+     */
+    private function cancelScheduledTransfer(array $transfer): void
+    {
+        $transferId = (int) $transfer['id'];
+        $txIds      = $this->pendingTransferTxIds($transfer);
+
+        DB::transaction(function () use ($transferId, $txIds) {
+            if ($txIds) {
+                DB::table('transactions')->whereIn('id', $txIds)->delete();
+            }
+            $this->transferModel->markCancelled($transferId);
+        });
+
+        AuditLogRepository::log($this->getCurrentUserId(), AuditLogRepository::ACTION_TRANSFER_CANCEL, [
+            'transfer_id'        => $transferId,
+            'amount'             => (float) $transfer['amount'],
+            'scheduled_at'       => $transfer['scheduled_at'],
+            'pending_tx_removed' => $txIds,
+        ], targetAccountId: (int) $transfer['from_account_id']);
+
+        $this->notifyTransferParties($transfer, 'transfer_cancelled',
+            'Virement planifié #' . $transferId . ' annulé',
+            sprintf('Le virement de %s %s prévu le %s a été annulé par la modération. Il ne sera pas exécuté.',
+                fmt_number((float) $transfer['amount']), $transfer['from_currency'] ?? '',
+                date('d/m/Y à H\hi', strtotime($transfer['scheduled_at']))));
+
+        $this->setFlash('success', sprintf(
+            'Virement planifié #%d annulé : %d opération(s) en attente retirée(s), aucun mouvement de fonds.',
+            $transferId, count($txIds)
+        ));
+        $this->redirect('/moderation/transfers');
+    }
+
+    /**
+     * Exécute immédiatement un virement planifié (comme le ferait le
+     * traitement automatique à l'échéance).
+     */
+    public function executeScheduledTransfer(string $id)
+    {
+        $transfer   = $this->findScheduledTransferOrFail((int) $id);
+        $transferId = (int) $transfer['id'];
+        $txIds      = $this->pendingTransferTxIds($transfer);
+
+        if (count($txIds) !== 2) {
+            $this->setFlash('danger', 'Les opérations de ce virement sont incomplètes : annulez-le plutôt que de l\'exécuter.');
+            $this->redirect('/moderation/transfers');
+        }
+
+        DB::transaction(function () use ($transferId, $txIds) {
+            DB::table('transactions')->whereIn('id', $txIds)->update(['scheduled_at' => null, 'updated_at' => now()]);
+            $this->transferModel->markSuccess($transferId);
+        });
+
+        AuditLogRepository::log($this->getCurrentUserId(), 'transfer.execute_now', [
+            'transfer_id'  => $transferId,
+            'amount'       => (float) $transfer['amount'],
+            'scheduled_at' => $transfer['scheduled_at'],
+        ], targetAccountId: (int) $transfer['from_account_id']);
+
+        $this->notifyTransferParties($transfer, 'transfer_executed',
+            'Virement #' . $transferId . ' exécuté',
+            sprintf('Le virement de %s %s prévu le %s a été exécuté par anticipation par la modération.',
+                fmt_number((float) $transfer['amount']), $transfer['from_currency'] ?? '',
+                date('d/m/Y à H\hi', strtotime($transfer['scheduled_at']))));
+
+        $this->setFlash('success', 'Virement #' . $transferId . ' exécuté : les deux comptes ont été mis à jour.');
+        $this->redirect('/moderation/transfers');
+    }
+
+    /**
+     * Replanifie un virement non exécuté (virement et opérations en attente).
+     */
+    public function rescheduleTransfer(string $id)
+    {
+        $transfer   = $this->findScheduledTransferOrFail((int) $id);
+        $transferId = (int) $transfer['id'];
+        $dt         = parse_datetime_input((string) (request()->post('scheduled_at') ?? ''));
+
+        if (!$dt || $dt->getTimestamp() <= time()) {
+            $this->setFlash('danger', 'Indiquez une nouvelle date future (jj/mm/aaaa hh:mm). Pour exécuter tout de suite, utilisez « Exécuter maintenant ».');
+            $this->redirect('/moderation/transfers');
+        }
+        $newDate = $dt->format('Y-m-d H:i:s');
+        $txIds   = $this->pendingTransferTxIds($transfer);
+
+        DB::transaction(function () use ($transferId, $txIds, $newDate) {
+            if ($txIds) {
+                DB::table('transactions')->whereIn('id', $txIds)->update(['scheduled_at' => $newDate, 'updated_at' => now()]);
+            }
+            $this->transferModel->update($transferId, ['scheduled_at' => $newDate]);
+        });
+
+        AuditLogRepository::log($this->getCurrentUserId(), 'transfer.reschedule', [
+            'transfer_id' => $transferId,
+            'old_date'    => $transfer['scheduled_at'],
+            'new_date'    => $newDate,
+        ], targetAccountId: (int) $transfer['from_account_id']);
+
+        $this->notifyTransferParties($transfer, 'transfer_rescheduled',
+            'Virement #' . $transferId . ' replanifié',
+            sprintf('Le virement de %s %s est désormais prévu le %s (au lieu du %s).',
+                fmt_number((float) $transfer['amount']), $transfer['from_currency'] ?? '',
+                $dt->format('d/m/Y à H\hi'), date('d/m/Y à H\hi', strtotime($transfer['scheduled_at']))));
+
+        $this->setFlash('success', sprintf('Virement #%d replanifié au %s.', $transferId, $dt->format('d/m/Y à H\hi')));
         $this->redirect('/moderation/transfers');
     }
 

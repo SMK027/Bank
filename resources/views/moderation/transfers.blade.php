@@ -188,17 +188,41 @@
                 ? '<span title="' + esc(t.motif) + '">' + esc(t.motif) + '</span>'
                 : '<span style="color:var(--text-muted)">—</span>';
             var actionCell;
-            if (canCancel(t)) {
-                actionCell = '<form method="POST" action="/moderation/transfers/' + esc(String(t.id)) + '/cancel"'
-                    + ' style="display:inline">'
+            var tid = esc(String(t.id));
+            var BTN = 'font-size:0.75rem;padding:0.2rem 0.55rem';
+            // Formulaire POST d'une action ; confirmMsg est du texte brut (échappé ici).
+            function postForm(action, btnClass, title, label, confirmMsg, extraFields) {
+                var onclick = confirmMsg
+                    ? ' onclick="return confirm(' + esc(JSON.stringify(confirmMsg)) + ')"'
+                    : '';
+                return '<form method="POST" action="/moderation/transfers/' + tid + '/' + action + '" class="tf-form">'
                     + '<input type="hidden" name="csrf_token" value="' + esc(TF_CSRF) + '">'
-                    + '<button type="submit" class="btn btn-danger btn-sm"'
-                    + ' style="font-size:0.75rem;padding:0.2rem 0.55rem"'
-                    + ' onclick="return confirm(\'Annuler le virement #' + t.id + ' de ' + fmt(t.amount) + ' ?\u00a0\\nCette action est irr\u00e9versible.\')">'
-                    + '<i class="bi bi-x-circle"></i> Annuler</button>'
+                    + (extraFields || '')
+                    + '<button type="submit" class="btn ' + btnClass + ' btn-sm" style="' + BTN + '"'
+                    + (title ? ' title="' + esc(title) + '"' : '') + onclick + '>' + label + '</button>'
                     + '</form>';
+            }
+            if (st === 'scheduled') {
+                // Virement non exécuté : gestion manuelle de ses opérations en attente.
+                actionCell = '<div class="tf-actions">'
+                    + postForm('execute', 'btn-success', 'Débiter et créditer les comptes maintenant',
+                        '<i class="bi bi-lightning-charge"></i> Exécuter',
+                        'Exécuter maintenant le virement #' + t.id + ' de ' + fmt(t.amount) + ' ?\nLes deux comptes seront mis à jour immédiatement.')
+                    + '<details class="tf-resched"><summary class="btn btn-outline btn-sm" style="' + BTN + '"><i class="bi bi-calendar-event"></i> Replanifier</summary>'
+                    + postForm('reschedule', 'btn-primary', 'Enregistrer la nouvelle date',
+                        '<i class="bi bi-check-lg"></i> OK', null,
+                        '<input type="text" name="scheduled_at" class="form-control form-control-sm" style="width:9.5rem;font-size:0.78rem" placeholder="jj/mm/aaaa hh:mm" required aria-label="Nouvelle date d\'exécution">')
+                    + '</details>'
+                    + postForm('cancel', 'btn-danger', 'Retirer les opérations en attente, sans mouvement de fonds',
+                        '<i class="bi bi-x-circle"></i> Annuler',
+                        'Annuler le virement planifié #' + t.id + ' de ' + fmt(t.amount) + ' ?\nSes opérations en attente seront retirées : aucun compte ne sera débité ni crédité.')
+                    + '</div>';
+            } else if (canCancel(t)) {
+                actionCell = postForm('cancel', 'btn-danger', 'Rembourser l\'émetteur et reprendre la somme au destinataire',
+                    '<i class="bi bi-x-circle"></i> Annuler',
+                    'Annuler le virement exécuté #' + t.id + ' de ' + fmt(t.amount) + ' ?\nL\'émetteur sera remboursé et la somme reprise au destinataire. Action irréversible.');
             } else {
-                actionCell = '<span style="color:var(--text-muted);font-size:0.78rem">\u2014</span>';
+                actionCell = '<span style="color:var(--text-muted);font-size:0.78rem">—</span>';
             }
             html += '<tr>'
                 + '<td style="color:var(--text-muted)">#' + esc(String(t.id)) + '</td>'
@@ -304,4 +328,14 @@
     renderTransfers(TRANSFERS);
 })();
 </script>
+<style>
+.tf-actions { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: flex-start; }
+.tf-resched { display: inline-block; }
+.tf-resched > summary { list-style: none; cursor: pointer; }
+.tf-resched > summary::-webkit-details-marker { display: none; }
+.tf-form { display: inline-flex; gap: 0.3rem; align-items: center; margin: 0; }
+.tf-resched > .tf-form { display: none; }
+.tf-resched[open] > .tf-form { display: flex; flex-wrap: wrap; margin-top: 0.3rem; max-width: 11rem; }
+.tf-resched .tf-form input[name="scheduled_at"] { width: 100% !important; }
+</style>
 @endsection

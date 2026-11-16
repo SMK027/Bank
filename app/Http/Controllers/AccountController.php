@@ -1028,13 +1028,14 @@ class AccountController extends Controller
                 ->where($involving)
                 ->get(['id', 'debit_tx_id', 'credit_tx_id']);
             foreach ($scheduled as $t) {
-                // Opérations encore en attente : on les retire. La clé étrangère
-                // supprime aussi la ligne du virement (comme lorsqu'un utilisateur
-                // supprime une opération programmée) ; l'audit en garde la trace.
+                // Opérations encore en attente : on les retire. Le virement reste,
+                // marqué annulé (ses références passent à NULL).
                 DB::table('transactions')
                     ->whereIn('id', array_filter([(int) $t->debit_tx_id, (int) $t->credit_tx_id]))
                     ->whereNotNull('scheduled_at')
                     ->delete();
+                DB::table('transfers')->where('id', $t->id)
+                    ->update(['status' => \App\Repositories\TransferRepository::STATUS_CANCELLED, 'updated_at' => now()]);
             }
 
             $recurringIds = DB::table('recurring_transfers')
