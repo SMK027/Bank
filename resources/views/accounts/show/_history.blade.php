@@ -285,7 +285,12 @@
                                                 </button>
                                             </form>
                                         @endif
-                                        @if ($txDeletable)
+                                        @if ($txDeletable && $txIsLinkedToDeferred)
+                                            <button type="button" class="tx-menu__item tx-menu__item--danger" role="menuitem"
+                                                    data-dialog-open="dlg-del-statement-{{ $tid }}" aria-haspopup="dialog">
+                                                <i class="bi bi-trash" aria-hidden="true"></i> Supprimer le relevé…
+                                            </button>
+                                        @elseif ($txDeletable)
                                             <form method="POST" action="{{ $txAccUrl }}/transactions/{{ $tid }}/delete">
                                                 @csrf
                                                 <button type="submit" class="tx-menu__item tx-menu__item--danger" role="menuitem"
@@ -297,6 +302,29 @@
                                         @endif
                                     </div>
                                 </details>
+                                @if ($txDeletable && $txIsLinkedToDeferred)
+                                <dialog class="sheet" id="dlg-del-statement-{{ $tid }}" aria-labelledby="dlg-del-statement-{{ $tid }}-title">
+                                <div class="card card-static sheet__card">
+                                    <div class="card-header">
+                                        <h3 id="dlg-del-statement-{{ $tid }}-title"><i class="bi bi-trash" aria-hidden="true"></i> Supprimer le relevé de débits différés</h3>
+                                        <button type="button" class="sheet__close" data-close aria-label="Fermer"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                                    </div>
+                                    <div class="card-body">
+                                        <p>Cette opération regroupe les débits différés de la période. Que faut-il faire de ces débits ?</p>
+                                        <form method="POST" action="{{ $txAccUrl }}/transactions/{{ $tid }}/delete" class="d-flex" style="flex-direction:column;gap:0.5rem;">
+                                            @csrf
+                                            <button type="submit" name="deferred_action" value="cancel" class="btn btn-danger btn-block">
+                                                <i class="bi bi-x-circle" aria-hidden="true"></i> Annuler les débits différés (rien ne sera débité)
+                                            </button>
+                                            <button type="submit" name="deferred_action" value="pending" class="btn btn-outline btn-block">
+                                                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Remettre les débits en attente (nouveau relevé au prochain traitement)
+                                            </button>
+                                            <button type="button" class="btn btn-link btn-block" data-close>Ne rien supprimer</button>
+                                        </form>
+                                    </div>
+                                </div>
+                                </dialog>
+                                @endif
                                 @else
                                     <span class="tx-menu-spacer" aria-hidden="true"></span>
                                 @endif

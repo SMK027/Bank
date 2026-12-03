@@ -357,6 +357,20 @@ class TransactionController extends Controller
             return;
         }
 
+        // Relevé de débits différés supprimé par la modération : le sort des
+        // débits regroupés doit être choisi explicitement (annulation ou remise
+        // en attente), avant la suppression qui rompt le lien.
+        $linkedDeferred = $this->deferredDebitModel->getByTransactionId($txId);
+        $deferredAction = (string) ($this->getPostData(['deferred_action'])['deferred_action'] ?? '');
+        if ($linkedDeferred !== [] && !in_array($deferredAction, ['cancel', 'pending'], true)) {
+            $this->setFlash('danger', sprintf(
+                'Cette opération regroupe %d débit(s) différé(s) : choisissez s\'ils doivent être annulés ou remis en attente.',
+                count($linkedDeferred)
+            ));
+            $this->redirect('/accounts/' . $accountId);
+            return;
+        }
+
         // Opérations issues d'une action de modération (TPE, annulation de
         // virement, annulation/remboursement de crédit, rejet de prélèvement…) :
         // non supprimables afin de garantir la traçabilité comptable.
@@ -376,8 +390,34 @@ class TransactionController extends Controller
             );
         }
 
+        foreach ($linkedDeferred as $dd) {
+            $ddId = (int) $dd['id'];
+            if ($deferredAction === 'cancel') {
+                $this->deferredDebitModel->update($ddId, [
+                    'status'         => DeferredDebitRepository::STATUS_CANCELLED,
+                    'transaction_id' => null,
+                ]);
+            } else {
+                $this->deferredDebitModel->update($ddId, [
+                    'status'         => DeferredDebitRepository::STATUS_PENDING,
+                    'transaction_id' => null,
+                    'executed_at'    => null,
+                ]);
+            }
+            AuditLogRepository::log($userId, $deferredAction === 'cancel' ? 'deferred_debit.cancel' : 'deferred_debit.reset', [
+                'deferred_debit_id' => $ddId,
+                'amount'            => (float) $dd['amount'],
+                'reason'            => 'statement_deleted',
+                'tx_id'             => $txId,
+            ], targetAccountId: $accId);
+        }
+
         $this->transactionModel->delete($txId);
-        $this->setFlash('success', 'Transaction supprimée.');
+        $this->setFlash('success', match (true) {
+            $linkedDeferred === []       => 'Transaction supprimée.',
+            $deferredAction === 'cancel' => sprintf('Relevé supprimé : %d débit(s) différé(s) annulé(s).', count($linkedDeferred)),
+            default                      => sprintf('Relevé supprimé : %d débit(s) différé(s) remis en attente, ils seront imputés de nouveau au prochain traitement.', count($linkedDeferred)),
+        });
         $this->redirect('/accounts/' . $accountId);
     }
 

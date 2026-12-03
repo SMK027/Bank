@@ -648,9 +648,10 @@ class AccountController extends Controller
         $pageTxIds   = array_column($executedTransactions, 'id');
         $linkedTxIds = $pageTxIds ? $this->transactionModel->getProtectedIds($pageTxIds) : [];
 
-        // IDs des transactions liées à un débit différé exécuté :
-        // non supprimables par les utilisateurs normaux.
-        $deferredTxIds = (!$isModerator && $pageTxIds)
+        // IDs des transactions liées à un débit différé exécuté : non supprimables
+        // par les utilisateurs normaux ; pour la modération, la suppression
+        // demande le sort des débits regroupés (annulation ou remise en attente).
+        $deferredTxIds = $pageTxIds
             ? $this->deferredDebitModel->getExecutedTransactionIds($pageTxIds)
             : [];
 
