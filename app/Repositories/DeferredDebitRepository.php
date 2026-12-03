@@ -29,6 +29,21 @@ class DeferredDebitRepository extends Repository
         return array_key_exists($kind, self::KINDS);
     }
 
+    /**
+     * Catégories proposées selon la nature : dépenses pour un achat, dépenses et
+     * catégories de modération pour des frais, entrées pour un avoir.
+     *
+     * @return array<string, string>
+     */
+    public static function categoriesForKind(string $kind): array
+    {
+        return match ($kind) {
+            self::KIND_FEE    => TransactionRepository::MODERATION_CATEGORIES + TransactionRepository::EXPENSE_CATEGORIES,
+            self::KIND_REFUND => TransactionRepository::INCOME_CATEGORIES,
+            default           => TransactionRepository::EXPENSE_CATEGORIES,
+        };
+    }
+
     public static function isCredit(array $dd): bool
     {
         return ($dd['kind'] ?? self::KIND_PURCHASE) === self::KIND_REFUND;

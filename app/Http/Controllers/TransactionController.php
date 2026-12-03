@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Repositories\AccountRepository;
+use App\Repositories\AuditLogRepository;
 use App\Repositories\CheckRepository;
 use App\Repositories\CheckbookRepository;
 use App\Repositories\DeferredDebitRepository;
@@ -566,8 +567,25 @@ class TransactionController extends Controller
             return;
         }
 
-        // Bloquer si compte gelé
-        if ($this->accountModel->isFrozen($accId)) {
+        $data = $this->getPostData(['kind', 'amount', 'category', 'comment', 'operation_date', 'period_end_date', 'force_override', 'card_id']);
+
+        // Nature : achat (défaut), frais bancaires (modération) ou avoir
+        $kind = (string) ($data['kind'] ?? '') !== '' ? (string) $data['kind'] : DeferredDebitRepository::KIND_PURCHASE;
+        if (!DeferredDebitRepository::isValidKind($kind)) {
+            $this->setFlash('danger', 'Nature d\'opération invalide.');
+            $this->redirect('/accounts/' . $accountId);
+            return;
+        }
+        if ($kind === DeferredDebitRepository::KIND_FEE && !$this->isModerator()) {
+            $this->setFlash('danger', 'Seule la modération peut facturer des frais bancaires.');
+            $this->redirect('/accounts/' . $accountId);
+            return;
+        }
+        $isPurchase = $kind === DeferredDebitRepository::KIND_PURCHASE;
+        $isRefund   = $kind === DeferredDebitRepository::KIND_REFUND;
+
+        // Bloquer si compte gelé (opérations sortantes uniquement)
+        if (!$isRefund && $this->accountModel->isFrozen($accId)) {
             $this->setFlash('danger', 'Ce compte est gelé. Les opérations sortantes sont impossibles.');
             $this->redirect('/accounts/' . $accountId);
             return;
@@ -580,15 +598,13 @@ class TransactionController extends Controller
             return;
         }
 
-        $data = $this->getPostData(['amount', 'category', 'comment', 'operation_date', 'period_end_date', 'force_override', 'card_id']);
-
         if (empty($data['amount']) || empty($data['category'])) {
             $this->setFlash('danger', 'Le montant et la catégorie sont requis.');
             $this->redirect('/accounts/' . $accountId);
             return;
         }
 
-        if (!TransactionRepository::isValidCategory($data['category'], 'expense')) {
+        if (!array_key_exists($data['category'], DeferredDebitRepository::categoriesForKind($kind))) {
             $this->setFlash('danger', 'Catégorie invalide.');
             $this->redirect('/accounts/' . $accountId);
             return;
@@ -606,7 +622,7 @@ class TransactionController extends Controller
         $overdraft     = (float) ($account['overdraft'] ?? 0);
         $available     = $futureBalance + $overdraft;
 
-        if ($amount > $available) {
+        if (!$isRefund && $amount > $available) {
             if (!$this->isModerator() || empty($data['force_override'])) {
                 $this->setFlash('danger', sprintf(
                     'Fonds insuffisants. Solde à venir : %s € (+ découvert %s € = %s € disponibles). Montant demandé : %s €.',
@@ -618,6 +634,7 @@ class TransactionController extends Controller
         }
 
         // Vérification du plafond mensuel de la carte sélectionnée (sans bypass possible)
+        // (frais et avoirs : carte facultative, sans impact sur le plafond)
         $cardId = !empty($data['card_id']) ? (int) $data['card_id'] : null;
         if ($cardId !== null) {
             $card = $this->cardModel->find($cardId);
@@ -626,7 +643,7 @@ class TransactionController extends Controller
                 $this->redirect('/accounts/' . $accountId);
                 return;
             }
-            if (isset($card['monthly_limit']) && $card['monthly_limit'] !== null) {
+            if ($isPurchase && isset($card['monthly_limit']) && $card['monthly_limit'] !== null) {
                 $limit   = (float) $card['monthly_limit'];
                 $already = $this->cardModel->getMonthlyTotal($cardId);
                 if ($already + $amount > $limit) {
@@ -656,7 +673,7 @@ class TransactionController extends Controller
             $operationDate = date('Y-m-d H:i:s');
         }
         // Carte obligatoire pour les opérations datant du seuil d'introduction (migration 049) ou après
-        if ($operationDate >= self::CARD_REQUIRED_SINCE && $cardId === null) {
+        if ($isPurchase && $operationDate >= self::CARD_REQUIRED_SINCE && $cardId === null) {
             $this->setFlash('danger', sprintf(
                 'Une carte bancaire est obligatoire pour les opérations datant du %s ou après.',
                 date('d/m/Y', strtotime(self::CARD_REQUIRED_SINCE))
@@ -704,11 +721,22 @@ class TransactionController extends Controller
             $data['comment'] ?? '',
             $operationDate,
             $periodEndDate,
-            $cardId
+            $cardId,
+            $kind
         );
 
+        AuditLogRepository::log($userId, 'deferred_debit.create', [
+            'kind'     => $kind,
+            'amount'   => $amount,
+            'category' => $data['category'],
+        ], targetAccountId: $accId);
+
         $this->setFlash('success', sprintf(
-            'Opération à débit différé enregistrée (%s €). Sera débitée le %s.',
+            match ($kind) {
+                DeferredDebitRepository::KIND_FEE    => 'Frais bancaires enregistrés en débit différé (%s €). Seront débités le %s.',
+                DeferredDebitRepository::KIND_REFUND => 'Avoir enregistré en débit différé (%s €). Sera crédité le %s.',
+                default                              => 'Opération à débit différé enregistrée (%s €). Sera débitée le %s.',
+            },
             fmt_number((float) $amount),
             $dtPeriod->format('d/m/Y')
         ));
@@ -736,6 +764,13 @@ class TransactionController extends Controller
         $dd = $this->deferredDebitModel->find($ddId);
         if (!$dd || (int) $dd['account_id'] !== $accId || $dd['status'] !== DeferredDebitRepository::STATUS_PENDING) {
             $this->setFlash('danger', 'Opération introuvable ou déjà traitée.');
+            $this->redirect('/accounts/' . $accountId);
+            return;
+        }
+
+        // Frais bancaires : modification et annulation réservées à la modération
+        if (($dd['kind'] ?? '') === DeferredDebitRepository::KIND_FEE && !$this->isModerator()) {
+            $this->setFlash('danger', 'Ces frais bancaires ont été facturés par la modération et ne peuvent pas être modifiés.');
             $this->redirect('/accounts/' . $accountId);
             return;
         }
@@ -781,6 +816,13 @@ class TransactionController extends Controller
         $dd = $this->deferredDebitModel->find($ddId);
         if (!$dd || (int) $dd['account_id'] !== $accId) {
             $this->setFlash('danger', 'Opération introuvable.');
+            $this->redirect('/accounts/' . $accountId);
+            return;
+        }
+
+        // Frais bancaires : modification et annulation réservées à la modération
+        if (($dd['kind'] ?? '') === DeferredDebitRepository::KIND_FEE && !$this->isModerator()) {
+            $this->setFlash('danger', 'Ces frais bancaires ont été facturés par la modération et ne peuvent pas être modifiés.');
             $this->redirect('/accounts/' . $accountId);
             return;
         }
