@@ -13,6 +13,41 @@ class DeferredDebitRepository extends Repository
     public const STATUS_EXECUTED  = 'executed';
     public const STATUS_CANCELLED = 'cancelled';
 
+    /** Natures d'opération : les achats et frais débitent, les avoirs créditent. */
+    public const KIND_PURCHASE = 'purchase';
+    public const KIND_FEE      = 'fee';
+    public const KIND_REFUND   = 'refund';
+
+    public const KINDS = [
+        self::KIND_PURCHASE => 'Achat',
+        self::KIND_FEE      => 'Frais bancaires',
+        self::KIND_REFUND   => 'Avoir / remboursement',
+    ];
+
+    public static function isValidKind(string $kind): bool
+    {
+        return array_key_exists($kind, self::KINDS);
+    }
+
+    public static function isCredit(array $dd): bool
+    {
+        return ($dd['kind'] ?? self::KIND_PURCHASE) === self::KIND_REFUND;
+    }
+
+    /** Montant signé : négatif pour un débit, positif pour un avoir. */
+    public static function signedAmount(array $dd): float
+    {
+        $amount = (float) $dd['amount'];
+        return self::isCredit($dd) ? $amount : -$amount;
+    }
+
+    /** Expression SQL du montant net à débiter (les avoirs viennent en déduction). */
+    public static function netDebitSql(string $alias = ''): string
+    {
+        $p = $alias !== '' ? $alias . '.' : '';
+        return "CASE WHEN {$p}kind = '" . self::KIND_REFUND . "' THEN -{$p}amount ELSE {$p}amount END";
+    }
+
     public function createDeferredDebit(
         int $accountId,
         int $userId,
@@ -21,12 +56,14 @@ class DeferredDebitRepository extends Repository
         string $comment,
         string $operationDate,
         string $periodEndDate,
-        ?int $cardId = null
+        ?int $cardId = null,
+        string $kind = self::KIND_PURCHASE
     ): int {
         $row = [
             'account_id'      => $accountId,
             'user_id'         => $userId,
             'amount'          => $amount,
+            'kind'            => $kind,
             'category'        => $category,
             'comment'         => $comment,
             'operation_date'  => $operationDate,
@@ -54,12 +91,13 @@ class DeferredDebitRepository extends Repository
     }
 
     /**
-     * Total des montants en attente pour un compte (utile pour le solde à venir).
+     * Total net à débiter en attente pour un compte (avoirs déduits).
      */
     public function getPendingTotalByAccount(int $accountId): float
     {
+        $net  = self::netDebitSql();
         $stmt = $this->getPdo()->prepare(
-            "SELECT COALESCE(SUM(amount), 0) FROM `{$this->table}`
+            "SELECT COALESCE(SUM({$net}), 0) FROM `{$this->table}`
              WHERE account_id = :account_id AND status = :status"
         );
         $stmt->execute(['account_id' => $accountId, 'status' => self::STATUS_PENDING]);
@@ -74,7 +112,7 @@ class DeferredDebitRepository extends Repository
         $stmt = $this->getPdo()->prepare(
             "SELECT * FROM `{$this->table}`
              WHERE status = :status AND period_end_date <= CURDATE()
-             ORDER BY period_end_date ASC, operation_date ASC"
+             ORDER BY period_end_date ASC, (kind = 'refund') DESC, operation_date ASC"
         );
         $stmt->execute(['status' => self::STATUS_PENDING]);
         return $stmt->fetchAll(\PDO::FETCH_ASSOC);

@@ -642,7 +642,7 @@ class AccountRepository extends Repository
 
         // 5. Débits différés en attente
         $stmt = $pdo->prepare(
-            "SELECT account_id, SUM(amount) AS total
+            "SELECT account_id, SUM(" . DeferredDebitRepository::netDebitSql() . ") AS total
                FROM deferred_debits
               WHERE status = ? AND account_id IN ($placeholders)
               GROUP BY account_id"

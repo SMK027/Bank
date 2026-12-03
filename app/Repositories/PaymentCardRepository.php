@@ -199,6 +199,7 @@ class PaymentCardRepository extends Repository
                JOIN payment_cards pc ON pc.id = d.card_id
               WHERE d.card_id      = ?
                 AND d.status       = 'pending'
+                AND d.kind         = 'purchase'
                 AND d.operation_date >= COALESCE(pc.monthly_reset_at, DATE_FORMAT(NOW(), '%Y-%m-01 00:00:00'))"
         );
         $stmt->execute([$cardId]);
