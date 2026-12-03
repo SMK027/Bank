@@ -94,9 +94,10 @@ class DeferredDebits extends BatchProcess
                 $ddAmount   = (float) $dd['amount'];
                 $ddCategory = $dd['category'];
                 $ddComment  = $dd['comment'] ?? '';
+                $ddIsCredit = DeferredDebitRepository::isCredit($dd);
 
-                // Compte gelé → annulation
-                if ($accountModel->isFrozen($ddAccountId)) {
+                // Compte gelé → annulation (les avoirs, entrants, restent crédités)
+                if (!$ddIsCredit && $accountModel->isFrozen($ddAccountId)) {
                     $this->log(sprintf("[%s] ERREUR débit différé #%d : compte #%d gelé.\n",
                         date('Y-m-d H:i:s'), $ddId, $ddAccountId));
                     $deferredDebitModel->cancel($ddId);
@@ -119,7 +120,7 @@ class DeferredDebits extends BatchProcess
 
                 // Rejet si le type de compte n'autorise pas le découvert et solde insuffisant
                 $ddType = $ddAccount['type'] ?? 'standard';
-                if (!AccountRepository::typeAllowsOverdraft($ddType)) {
+                if (!$ddIsCredit && !AccountRepository::typeAllowsOverdraft($ddType)) {
                     $currentBalance = $accountModel->getBalance($ddAccountId);
                     if ($currentBalance - $ddAmount < 0) {
                         $this->log(sprintf(
@@ -134,12 +135,17 @@ class DeferredDebits extends BatchProcess
                     }
                 }
 
-                // Créer la transaction de dépense
-                $commentFull   = 'Débit différé — ' . $ddCategory . ($ddComment !== '' ? ' — ' . $ddComment : '');
+                // Créer la transaction : dépense (achat, frais) ou entrée (avoir)
+                $ddPrefix = match ($dd['kind'] ?? DeferredDebitRepository::KIND_PURCHASE) {
+                    DeferredDebitRepository::KIND_FEE    => 'Frais bancaires (débit différé)',
+                    DeferredDebitRepository::KIND_REFUND => 'Avoir (débit différé)',
+                    default                              => 'Débit différé',
+                };
+                $commentFull   = $ddPrefix . ' — ' . $ddCategory . ($ddComment !== '' ? ' — ' . $ddComment : '');
                 $balanceBefore = $accountModel->getBalance($ddAccountId);
                 $txId = $transactionModel->addTransaction(
                     $ddAccountId,
-                    'expense',
+                    $ddIsCredit ? 'income' : 'expense',
                     $ddAmount,
                     $ddCategory,
                     $commentFull,
@@ -151,7 +157,7 @@ class DeferredDebits extends BatchProcess
                     AuditLogRepository::log(null, 'deferred_debit.exec', ['deferred_debit_id' => $ddId, 'amount' => $ddAmount, 'tx_id' => $txId], targetAccountId: $ddAccountId);
 
                     // Seuil d'alerte (notification individuelle maintenue car critique)
-                    if (\App\Repositories\AccountRepository::crossedAlertThreshold($ddAccount, $balanceBefore, $balanceBefore - $ddAmount)) {
+                    if (!$ddIsCredit && \App\Repositories\AccountRepository::crossedAlertThreshold($ddAccount, $balanceBefore, $balanceBefore - $ddAmount)) {
                         $notifyWithGuardians(
                             (int) $ddAccount['user_id'], $ddAccountId, 'balance_alert',
                             'Seuil d\'alerte atteint — ' . ($ddAccount['name'] ?? ''),
