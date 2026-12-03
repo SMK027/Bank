@@ -122,4 +122,52 @@ class DeferredDebitKindsTest extends FeatureTestCase
 
         $this->assertSame(['2026-11-20 10:00:00', '2026-11-10 10:00:00', '2026-11-01 10:00:00'], $dates);
     }
+
+    /** Exécute deux frais (10 + 25) et renvoie l'id du relevé, en tant que modérateur. */
+    private function executedStatement(): int
+    {
+        $this->actingAs(User::find($this->makeUser('mod', 'moderator')));
+        foreach (['10', '25'] as $amount) {
+            $this->postDeferred(['kind' => 'fee', 'amount' => $amount, 'category' => 'Frais de gestion']);
+        }
+        DB::table('deferred_debits')->update(['period_end_date' => now()->subDay()->format('Y-m-d')]);
+        $this->artisan('bank:process-deferred-debits')->assertSuccessful();
+
+        return (int) DB::table('deferred_debits')->value('transaction_id');
+    }
+
+    public function test_supprimer_le_releve_sans_choix_est_refuse(): void
+    {
+        $txId = $this->executedStatement();
+
+        $this->post("/accounts/{$this->account}/transactions/{$txId}/delete");
+
+        $this->assertDatabaseHas('transactions', ['id' => $txId]);
+        $this->assertSame(2, DB::table('deferred_debits')->where('status', 'executed')->count());
+    }
+
+    public function test_supprimer_le_releve_en_annulant_les_debits(): void
+    {
+        $txId = $this->executedStatement();
+
+        $this->post("/accounts/{$this->account}/transactions/{$txId}/delete", ['deferred_action' => 'cancel']);
+
+        $this->assertDatabaseMissing('transactions', ['id' => $txId]);
+        $this->assertSame(2, DB::table('deferred_debits')->where('status', 'cancelled')->count());
+        $this->assertEqualsWithDelta(100.0, (new AccountRepository())->getBalance($this->account), 0.001);
+    }
+
+    public function test_supprimer_le_releve_en_remettant_les_debits_en_attente(): void
+    {
+        $txId = $this->executedStatement();
+
+        $this->post("/accounts/{$this->account}/transactions/{$txId}/delete", ['deferred_action' => 'pending']);
+
+        $this->assertDatabaseMissing('transactions', ['id' => $txId]);
+        $this->assertSame(2, DB::table('deferred_debits')->where('status', 'pending')->whereNull('transaction_id')->count());
+
+        // Nouveau relevé au traitement suivant
+        $this->artisan('bank:process-deferred-debits')->assertSuccessful();
+        $this->assertDatabaseHas('transactions', ['category' => 'Carte bancaire', 'type' => 'expense', 'amount' => 35]);
+    }
 }
