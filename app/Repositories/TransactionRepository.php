@@ -75,8 +75,12 @@ class TransactionRepository extends Repository
         'Autre décaissement'      => '📌',
     ];
 
+    /** Catégorie du relevé unique de fin de période des débits différés (non sélectionnable). */
+    public const DEFERRED_STATEMENT_CATEGORY = 'Carte bancaire';
+
     /** Toutes les catégories (rétro-compatibilité) */
     public const CATEGORIES = [
+        self::DEFERRED_STATEMENT_CATEGORY,
         'Alimentation',
         'Transport',
         'Logement',

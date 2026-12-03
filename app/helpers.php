@@ -302,6 +302,7 @@ function category_icon(?string $category): string
         'Intérêts' => 'bi-percent', 'Loyer perçu' => 'bi-key', 'Virement' => 'bi-arrow-left-right',
         'Prélèvement' => 'bi-calendar2-check', 'Agios' => 'bi-exclamation-triangle', 'Crédit' => 'bi-cash-coin',
         'Chèque' => 'bi-journal-check', 'Carte' => 'bi-credit-card',
+        'Carte bancaire' => 'bi-credit-card-2-back',
     ][$category ?? ''] ?? 'bi-tag';
 }
 

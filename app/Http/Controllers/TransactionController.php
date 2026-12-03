@@ -894,20 +894,60 @@ class TransactionController extends Controller
 
         $this->deferredDebitModel->update($ddId, $updates);
 
-        // Pour les DD exécutés, supprimer la transaction liée et repasser en attente
-        if ($isExecuted && !empty($dd['transaction_id'])) {
-            $this->transactionModel->delete((int) $dd['transaction_id']);
+        // Pour les DD exécutés : le retirer du relevé de fin de période (opération
+        // partagée par tout le groupe) et le repasser en attente
+        if ($isExecuted) {
+            if (!empty($dd['transaction_id'])) {
+                $this->removeFromStatement((int) $dd['transaction_id'], $dd);
+            }
             $this->deferredDebitModel->update($ddId, [
                 'status'         => DeferredDebitRepository::STATUS_PENDING,
                 'transaction_id' => null,
                 'executed_at'    => null,
             ]);
-            $this->setFlash('success', 'Débit différé modifié. L\'opération associée a été supprimée et le débit sera ré-exécuté à la prochaine échéance.');
+            $this->setFlash('success', 'Débit différé modifié. Il a été retiré du relevé de fin de période et sera ré-exécuté à la prochaine échéance.');
         } else {
             $this->setFlash('success', 'Opération à débit différé modifiée.');
         }
 
         $this->redirect('/accounts/' . $accountId);
+    }
+
+    /**
+     * Retire un débit différé exécuté de l'opération de relevé qui le regroupe :
+     * le montant net du relevé est recalculé sur les débits restants, et
+     * l'opération est supprimée si plus aucun débit ne s'y rattache ou si le net
+     * devient nul.
+     *
+     * @param array<string, mixed> $removed
+     */
+    private function removeFromStatement(int $txId, array $removed): void
+    {
+        $remaining = array_values(array_filter(
+            $this->deferredDebitModel->getByTransactionId($txId),
+            static fn (array $d): bool => (int) $d['id'] !== (int) $removed['id']
+        ));
+        $net = round(array_sum(array_map(
+            static fn (array $d): float => DeferredDebitRepository::signedAmount($d),
+            $remaining
+        )), 2);
+
+        if ($remaining === [] || $net == 0.0) {
+            foreach ($remaining as $d) {
+                $this->deferredDebitModel->update((int) $d['id'], ['transaction_id' => null]);
+            }
+            $this->transactionModel->delete($txId);
+            return;
+        }
+
+        $this->transactionModel->update($txId, [
+            'type'    => $net < 0 ? 'expense' : 'income',
+            'amount'  => abs($net),
+            'comment' => \App\Services\DeferredDebitSettlement::statementComment(
+                (string) ($remaining[0]['period_end_date'] ?? $removed['period_end_date']),
+                count($remaining)
+            ),
+        ]);
     }
 
     private function ensureEventAccountOperational(int $accountId, string $redirect): bool

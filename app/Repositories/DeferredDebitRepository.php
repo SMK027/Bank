@@ -146,7 +146,15 @@ class DeferredDebitRepository extends Repository
         return (int) $stmt->fetchColumn();
     }
 
-    public function markExecuted(int $id, int $transactionId): bool
+    /**
+     * Débits différés rattachés à une même opération de relevé.
+     */
+    public function getByTransactionId(int $transactionId): array
+    {
+        return $this->findBy(['transaction_id' => $transactionId]);
+    }
+
+    public function markExecuted(int $id, ?int $transactionId): bool
     {
         return $this->update($id, [
             'status'         => self::STATUS_EXECUTED,
