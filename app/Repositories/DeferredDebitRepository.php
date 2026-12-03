@@ -40,15 +40,17 @@ class DeferredDebitRepository extends Repository
     }
 
     /**
-     * Opérations en attente pour un compte, triées par fin de période puis date d'opération.
+     * Opérations en attente pour un compte, les plus récentes en premier.
      */
     public function getPendingByAccount(int $accountId): array
     {
-        return $this->findBy(
-            ['account_id' => $accountId, 'status' => self::STATUS_PENDING],
-            'operation_date',
-            'ASC'
+        $stmt = $this->getPdo()->prepare(
+            "SELECT * FROM `{$this->table}`
+             WHERE account_id = :account_id AND status = :status
+             ORDER BY operation_date DESC, id DESC"
         );
+        $stmt->execute(['account_id' => $accountId, 'status' => self::STATUS_PENDING]);
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
     }
 
     /**
