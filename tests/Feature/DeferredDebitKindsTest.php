@@ -57,10 +57,47 @@ class DeferredDebitKindsTest extends FeatureTestCase
         DB::table('deferred_debits')->update(['period_end_date' => now()->subDay()->format('Y-m-d')]);
         $this->artisan('bank:process-deferred-debits')->assertSuccessful();
 
+        // Une seule opération de relevé, du montant net (+20 − 5)
         $this->assertSame(2, DB::table('deferred_debits')->where('status', 'executed')->count());
-        $this->assertDatabaseHas('transactions', ['account_id' => $this->account, 'type' => 'income', 'amount' => 20, 'category' => 'Remboursement']);
-        $this->assertDatabaseHas('transactions', ['account_id' => $this->account, 'type' => 'expense', 'amount' => 5, 'category' => 'Frais de gestion']);
+        $txIds = DB::table('deferred_debits')->distinct()->pluck('transaction_id');
+        $this->assertCount(1, $txIds);
+        $this->assertDatabaseHas('transactions', ['id' => $txIds[0], 'type' => 'income', 'amount' => 15, 'category' => 'Carte bancaire']);
         $this->assertEqualsWithDelta(115.0, (new AccountRepository())->getBalance($this->account), 0.001);
+    }
+
+    public function test_le_releve_est_debite_meme_sans_provision_suffisante(): void
+    {
+        DB::table('accounts')->where('id', $this->account)->update(['type' => 'online']);
+        $this->actingAs(User::find($this->makeUser('mod', 'moderator')));
+        foreach (['60', '70'] as $amount) {
+            $this->postDeferred(['kind' => 'fee', 'amount' => $amount, 'category' => 'Frais de gestion', 'force_override' => '1']);
+        }
+
+        DB::table('deferred_debits')->update(['period_end_date' => now()->subDay()->format('Y-m-d')]);
+        $this->artisan('bank:process-deferred-debits')->assertSuccessful();
+
+        $this->assertSame(2, DB::table('deferred_debits')->where('status', 'executed')->count());
+        $this->assertSame(1, DB::table('transactions')->where('category', 'Carte bancaire')->where('type', 'expense')->where('amount', 130)->count());
+        $this->assertEqualsWithDelta(-30.0, (new AccountRepository())->getBalance($this->account), 0.001);
+    }
+
+    public function test_modifier_un_debit_execute_le_retire_du_releve(): void
+    {
+        $this->actingAs(User::find($this->makeUser('mod', 'moderator')));
+        foreach (['10', '25'] as $amount) {
+            $this->postDeferred(['kind' => 'fee', 'amount' => $amount, 'category' => 'Frais de gestion']);
+        }
+        DB::table('deferred_debits')->update(['period_end_date' => now()->subDay()->format('Y-m-d')]);
+        $this->artisan('bank:process-deferred-debits')->assertSuccessful();
+        $txId = (int) DB::table('deferred_debits')->value('transaction_id');
+        $id   = (int) DB::table('deferred_debits')->where('amount', 10)->value('id');
+
+        $this->post("/accounts/{$this->account}/deferred-debits/{$id}/edit", [
+            'period_end_date' => now()->addDays(10)->format('d/m/Y'),
+        ]);
+
+        $this->assertDatabaseHas('deferred_debits', ['id' => $id, 'status' => 'pending', 'transaction_id' => null]);
+        $this->assertDatabaseHas('transactions', ['id' => $txId, 'type' => 'expense', 'amount' => 25]);
     }
 
     public function test_un_utilisateur_ne_peut_pas_annuler_des_frais(): void
