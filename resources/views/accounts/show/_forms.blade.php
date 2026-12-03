@@ -633,10 +633,27 @@
             @else
             <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:0.8rem;">
                 <i class="bi bi-info-circle"></i>
-                Enregistrez une dépense par carte de crédit. Le débit sera effectué à la date de fin de période.
+                Enregistrez une dépense par carte de crédit, un avoir{{ $isModerator ? ' ou des frais bancaires' : '' }}. L'opération sera imputée à la date de fin de période.
             </p>
             <form method="POST" action="/accounts/{!! (int) $account['id'] !!}/deferred-debits" id="deferred-debit-form">
                 @csrf
+                @php
+                    $ddKinds = \App\Repositories\DeferredDebitRepository::KINDS;
+                    if (!$isModerator) { unset($ddKinds[\App\Repositories\DeferredDebitRepository::KIND_FEE]); }
+                    $ddCategoriesByKind = [];
+                    foreach (array_keys($ddKinds) as $k) {
+                        $ddCategoriesByKind[$k] = \App\Repositories\DeferredDebitRepository::categoriesForKind($k);
+                    }
+                @endphp
+                <div class="form-group">
+                    <label for="dd-kind" class="form-label">Nature de l'opération</label>
+                    <select id="dd-kind" name="kind" class="form-control">
+                        @foreach ($ddKinds as $k => $kLabel)
+                            <option value="{{ $k }}">{{ $kLabel }}</option>
+                        @endforeach
+                    </select>
+                    <span class="form-hint" id="dd-kind-hint"></span>
+                </div>
                 <div class="form-row">
                     <div class="form-group">
                         <label for="dd-amount" class="form-label">Montant</label>
@@ -647,12 +664,52 @@
                         <label for="dd-category" class="form-label">Catégorie</label>
                         <select id="dd-category" name="category" class="form-control" required>
                             <option value="">-- Choisir --</option>
-                            @foreach ($expenseCategories as $cat => $emoji)
+                            @foreach ($ddCategoriesByKind[\App\Repositories\DeferredDebitRepository::KIND_PURCHASE] as $cat => $emoji)
                                 <option value="{{ $cat }}">{!! $emoji !!} {{ $cat }}</option>
                             @endforeach
                         </select>
                     </div>
                 </div>
+                <script>
+                (function () {
+                    var kindSelect = document.getElementById('dd-kind');
+                    var catSelect  = document.getElementById('dd-category');
+                    var kindHint   = document.getElementById('dd-kind-hint');
+                    var submitLbl  = document.getElementById('dd-submit-label');
+                    var categories = {!! json_encode($ddCategoriesByKind, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!};
+                    var hints = {
+                        purchase: 'Dépense par carte, débitée à la date de fin de période.',
+                        fee: 'Frais bancaires facturés au titulaire, débités à la date de fin de période.',
+                        refund: 'Avoir ou remboursement, crédité à la date de fin de période (vient en déduction de l\'encours).'
+                    };
+                    var labels = { purchase: 'Enregistrer le débit différé', fee: 'Facturer les frais', refund: 'Enregistrer l\'avoir' };
+                    function refresh() {
+                        var kind = kindSelect.value;
+                        var current = catSelect.value;
+                        catSelect.innerHTML = '';
+                        var placeholder = document.createElement('option');
+                        placeholder.value = '';
+                        placeholder.textContent = '-- Choisir --';
+                        catSelect.appendChild(placeholder);
+                        Object.keys(categories[kind] || {}).forEach(function (cat) {
+                            var opt = document.createElement('option');
+                            opt.value = cat;
+                            opt.textContent = categories[kind][cat] + ' ' + cat;
+                            if (cat === current) opt.selected = true;
+                            catSelect.appendChild(opt);
+                        });
+                        if (kind === 'refund' && !catSelect.value && categories.refund['Remboursement']) {
+                            catSelect.value = 'Remboursement';
+                        }
+                        kindHint.textContent = hints[kind] || '';
+                        if (submitLbl) submitLbl.textContent = labels[kind] || labels.purchase;
+                        kindSelect.form.dataset.ddKind = kind;
+                        kindSelect.form.dispatchEvent(new Event('dd-kind-change'));
+                    }
+                    kindSelect.addEventListener('change', refresh);
+                    refresh();
+                })();
+                </script>
                 <div class="form-row">
                     <div class="form-group">
                         <label for="dd-comment" class="form-label">Commentaire</label>
@@ -761,7 +818,7 @@
                 </div>
                 @endif
                 <button type="submit" class="btn btn-primary btn-block">
-                    <i class="bi bi-credit-card"></i> Enregistrer le débit différé
+                    <i class="bi bi-credit-card"></i> <span id="dd-submit-label">Enregistrer le débit différé</span>
                 </button>
             </form>
             @if (!empty($accountCards))
@@ -795,6 +852,9 @@
                 }
 
                 function isCardRequired() {
+                    // Carte facultative pour les frais et avoirs
+                    var form = document.getElementById('deferred-debit-form');
+                    if (form && form.dataset.ddKind && form.dataset.ddKind !== 'purchase') return false;
                     var raw = opDateInput ? opDateInput.value : '';
                     var opDate = parseOpDate(raw);
                     if (opDate === null) return true; // date vide = maintenant >= seuil
@@ -808,7 +868,9 @@
                     var required = isCardRequired();
                     cardSelect.required = required;
                     if (requiredBadge) requiredBadge.style.display = required ? '' : 'none';
-                    if (optionalHint)  optionalHint.style.display  = required ? 'none' : '';
+                    var ddFormEl = document.getElementById('deferred-debit-form');
+                    var isPurchase = !ddFormEl || !ddFormEl.dataset.ddKind || ddFormEl.dataset.ddKind === 'purchase';
+                    if (optionalHint)  optionalHint.style.display  = (required || !isPurchase) ? 'none' : '';
                 }
 
                 function updateHint() {
@@ -816,7 +878,8 @@
                     var cardId = parseInt(cardSelect.value, 10);
                     var amount = parseFloat(amountInput ? amountInput.value : 0) || 0;
                     var card   = cards[cardId];
-                    if (!card || card.monthly_limit === null) {
+                    var ddKind = (document.getElementById('deferred-debit-form') || {dataset: {}}).dataset.ddKind;
+                    if (!card || card.monthly_limit === null || (ddKind && ddKind !== 'purchase')) {
                         hint.style.display = 'none';
                         hint.textContent   = '';
                         return;
@@ -843,6 +906,8 @@
                 if (cardSelect)  cardSelect.addEventListener('change', updateHint);
                 if (amountInput) amountInput.addEventListener('input', updateHint);
                 if (opDateInput) opDateInput.addEventListener('input', updateCardRequired);
+                var ddForm = document.getElementById('deferred-debit-form');
+                if (ddForm) ddForm.addEventListener('dd-kind-change', function () { updateCardRequired(); updateHint(); });
 
                 // Initialisation au chargement
                 updateCardRequired();

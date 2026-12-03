@@ -102,8 +102,9 @@
                 // Totaux (opérations listées + chèques et débits différés en attente).
                 $upDebits  = array_sum(array_map(fn ($i) => $i['credit'] ? 0 : $i['amount'], $upItems))
                            + array_sum(array_map(fn ($c) => (float) $c['amount'], $pendingChecks ?? []))
-                           + array_sum(array_map(fn ($d) => (float) $d['amount'], $pendingDeferredDebits ?? []));
-                $upCredits = array_sum(array_map(fn ($i) => $i['credit'] ? $i['amount'] : 0, $upItems));
+                           + array_sum(array_map(fn ($d) => \App\Repositories\DeferredDebitRepository::isCredit($d) ? 0 : (float) $d['amount'], $pendingDeferredDebits ?? []));
+                $upCredits = array_sum(array_map(fn ($i) => $i['credit'] ? $i['amount'] : 0, $upItems))
+                           + array_sum(array_map(fn ($d) => \App\Repositories\DeferredDebitRepository::isCredit($d) ? (float) $d['amount'] : 0, $pendingDeferredDebits ?? []));
             @endphp
 
             <!-- Synthèse -->
@@ -235,7 +236,10 @@
             @if (!empty($pendingDeferredDebits))
             <!-- Encours : opérations carte à débit différé -->
             @php
-                $totalEncours = array_sum(array_map(fn ($d) => (float) $d['amount'], $pendingDeferredDebits));
+                // Montant net signé : négatif = à débiter, positif = avoirs supérieurs aux débits
+                $ddNet = static fn (array $items): float => array_sum(array_map(fn ($d) => \App\Repositories\DeferredDebitRepository::signedAmount($d), $items));
+                $ddFmtNet = static fn (float $net): string => ($net > 0 ? '+' : '−') . fmt_amount_smart(abs($net));
+                $totalEncours = $ddNet($pendingDeferredDebits);
                 $deferredGroups = [];
                 foreach ($pendingDeferredDebits as $dd) {
                     $deferredGroups[$dd['period_end_date']][] = $dd;
@@ -246,11 +250,11 @@
                 <div class="up-encours__head">
                     <div>
                         <h4><i class="bi bi-credit-card" aria-hidden="true"></i> Encours carte</h4>
-                        <p>Paiements par carte à débit différé : ils seront débités en une seule fois à la date indiquée.</p>
+                        <p>Paiements par carte, frais et avoirs à débit différé : ils seront imputés en une seule fois à la date indiquée, les plus récents en premier.</p>
                     </div>
                     <div class="up-encours__total">
                         <span>{{ count($pendingDeferredDebits) }} opération{{ count($pendingDeferredDebits) > 1 ? 's' : '' }}</span>
-                        <strong class="text-danger">−{!! fmt_amount_smart($totalEncours) !!} {{ $account['currency'] }}</strong>
+                        <strong class="{{ $totalEncours > 0 ? 'text-success' : 'text-danger' }}">{!! $ddFmtNet($totalEncours) !!} {{ $account['currency'] }}</strong>
                     </div>
                 </div>
 
@@ -259,7 +263,7 @@
                     @php
                         $periodTs    = strtotime($periodEnd);
                         $periodDue   = $periodEnd <= date('Y-m-d');
-                        $groupTotal  = array_sum(array_map(fn ($d) => (float) $d['amount'], $groupItems));
+                        $groupTotal  = $ddNet($groupItems);
                     @endphp
                     <section class="tx-day {{ $periodDue ? 'up-day--overdue' : '' }}">
                         <header class="tx-day__head">
@@ -270,7 +274,7 @@
                                     Débit le {{ date('d/m/Y', $periodTs) }}
                                 @endif
                             </h4>
-                            <span class="text-danger">−{!! fmt_amount_smart($groupTotal) !!} {{ $account['currency'] }}</span>
+                            <span class="{{ $groupTotal > 0 ? 'text-success' : 'text-danger' }}">{!! $ddFmtNet($groupTotal) !!} {{ $account['currency'] }}</span>
                         </header>
                         <ul class="tx-rows">
                         @foreach ($groupItems as $dd)
@@ -278,17 +282,28 @@
                                 $ddId        = (int) $dd['id'];
                                 $periodEndTs = strtotime($dd['period_end_date'] ?? '');
                                 $ddIsTpe     = str_starts_with((string) ($dd['comment'] ?? ''), '[TPE');
-                                $ddLocked    = ($periodEndTs && (time() - $periodEndTs) > 7 * 86400) || ($ddIsTpe && !is_moderator());
+                                $ddKind      = $dd['kind'] ?? \App\Repositories\DeferredDebitRepository::KIND_PURCHASE;
+                                $ddIsFee     = $ddKind === \App\Repositories\DeferredDebitRepository::KIND_FEE;
+                                $ddIsRefund  = $ddKind === \App\Repositories\DeferredDebitRepository::KIND_REFUND;
+                                $ddLocked    = ($periodEndTs && (time() - $periodEndTs) > 7 * 86400) || (($ddIsTpe || $ddIsFee) && !is_moderator());
                                 $ddTitle     = trim((string) ($dd['comment'] ?? '')) !== '' ? $dd['comment'] : $dd['category'];
                                 $ddBase      = '/accounts/' . (int) $account['id'] . '/deferred-debits/' . $ddId;
                             @endphp
-                            <li class="tx-row is-expense">
+                            <li class="tx-row {{ $ddIsRefund ? 'is-income' : 'is-expense' }}">
                                 <span class="tx-row__icon" aria-hidden="true"><i class="bi {{ category_icon($dd['category']) }}"></i></span>
                                 <div class="tx-row__main">
                                     <div class="tx-row__title">{{ $ddTitle }}</div>
                                     <div class="tx-row__meta">
-                                        <span class="badge up-kind up-kind--deferred">Débit différé</span>
-                                        <span class="up-date"><i class="bi bi-bag" aria-hidden="true"></i> payé le {{ date('d/m/Y à H\hi', strtotime($dd['operation_date'])) }}</span>
+                                        @if ($ddIsFee)
+                                            <span class="badge up-kind up-kind--deferred-fee">Frais bancaires</span>
+                                            <span class="up-date"><i class="bi bi-bank" aria-hidden="true"></i> facturés le {{ date('d/m/Y à H\hi', strtotime($dd['operation_date'])) }}</span>
+                                        @elseif ($ddIsRefund)
+                                            <span class="badge up-kind up-kind--deferred-refund">Avoir</span>
+                                            <span class="up-date"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> remboursé le {{ date('d/m/Y à H\hi', strtotime($dd['operation_date'])) }}</span>
+                                        @else
+                                            <span class="badge up-kind up-kind--deferred">Débit différé</span>
+                                            <span class="up-date"><i class="bi bi-bag" aria-hidden="true"></i> payé le {{ date('d/m/Y à H\hi', strtotime($dd['operation_date'])) }}</span>
+                                        @endif
                                         <span>{{ $dd['category'] }}</span>
                                         @if (!empty($dd['card_last4']))
                                             <span><i class="bi bi-credit-card-2-front" aria-hidden="true"></i> •••• {{ $dd['card_last4'] }}</span>
@@ -298,6 +313,8 @@
                                             <a href="/moderation/pos-payments" class="badge badge-neutral" style="text-decoration:none;" title="Débit différé issu d'un paiement TPE — annulation réservée à la modération des paiements TPE">
                                                 <i class="bi bi-shield-lock" aria-hidden="true"></i> TPE
                                             </a>
+                                        @elseif ($ddIsFee && !is_moderator())
+                                            <span class="badge badge-neutral" title="Frais facturés par la modération"><i class="bi bi-shield-lock" aria-hidden="true"></i> Modération</span>
                                         @elseif ($ddLocked)
                                             <span class="badge badge-neutral" title="Plus modifiable : la période est close depuis plus de 7 jours"><i class="bi bi-lock" aria-hidden="true"></i> Verrouillé</span>
                                         @endif
@@ -319,7 +336,7 @@
                                     </form>
                                     @endunless
                                 </div>
-                                <div class="tx-row__amount">−{!! fmt_amount_smart((float) $dd['amount']) !!}</div>
+                                <div class="tx-row__amount">{{ $ddIsRefund ? '+' : '−' }}{!! fmt_amount_smart((float) $dd['amount']) !!}</div>
                                 @if ($ddLocked)
                                     <span class="tx-menu-spacer" aria-hidden="true"></span>
                                 @else

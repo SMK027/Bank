@@ -91,8 +91,9 @@
                                 @endif
                                 {!! e($dd['comment'] ?? '') ?: '<span style="color:var(--text-muted)">—</span>' !!}
                             </td>
-                            <td class="text-right font-bold text-danger">
-                                -{!! fmt_amount_smart((float) $dd['amount']) !!}
+                            @php $ddIsRefund = \App\Repositories\DeferredDebitRepository::isCredit($dd); @endphp
+                            <td class="text-right font-bold {{ $ddIsRefund ? 'text-success' : 'text-danger' }}">
+                                {{ $ddIsRefund ? '+' : '-' }}{!! fmt_amount_smart((float) $dd['amount']) !!}
                             </td>
                             <td style="font-size:0.8rem;color:var(--text-muted);">
                                 {!! $dd['executed_at'] ? date('d/m/Y H:i', strtotime($dd['executed_at'])) : '—' !!}
