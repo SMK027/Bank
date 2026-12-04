@@ -60,7 +60,7 @@
     $__type        = $account['type'] ?? '';
     $__typeLabel   = \App\Repositories\AccountRepository::TYPES[$__type]['label'] ?? 'Compte';
     $__typeIcon    = ['standard' => 'bi-wallet2', 'pro' => 'bi-briefcase', 'joint' => 'bi-people', 'vault' => 'bi-safe2',
-                      'savings' => 'bi-piggy-bank', 'online' => 'bi-globe2', 'event' => 'bi-calendar2-week', 'minor' => 'bi-person-heart'][$__type] ?? 'bi-wallet2';
+                      'savings' => 'bi-piggy-bank', 'online' => 'bi-globe2', 'event' => 'bi-calendar2-week', 'minor' => 'bi-person-heart', 'credit' => 'bi-bank'][$__type] ?? 'bi-wallet2';
     $__cur         = $account['currency'];
     $__accId       = (int) $account['id'];
     $activeRecurring = count(array_filter($recurringTransfers ?? [], fn ($r) => ($r['status'] ?? '') === 'active'));

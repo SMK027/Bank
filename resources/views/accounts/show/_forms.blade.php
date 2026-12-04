@@ -169,6 +169,18 @@
                     Les comptes événementiels ne peuvent ni recevoir de carte bancaire ni de chéquier, ni accepter d'opérations manuelles de débit/crédit.
                 </div>
             </div>
+            @elseif (\App\Repositories\AccountRepository::isCreditType($account['type'] ?? '') && !$isModerator)
+            <div class="alert alert-info" style="margin-bottom:1rem;display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+                <i class="bi bi-bank" style="font-size:1.2rem;"></i>
+                <div>
+                    <strong>Compte crédit.</strong>
+                    Il fonctionne uniquement par virements depuis ou vers vos autres comptes
+                    (<a href="/transfers/create">faire un virement</a>) : pas de carte, de chéquier ni d'opération manuelle.
+                    @if ((float) ($account['overdraft'] ?? 0) > 0)
+                    Enveloppe de crédit autorisée : <strong>{!! fmt_amount_smart((float) $account['overdraft']) !!} {{ $account['currency'] }}</strong>.
+                    @endif
+                </div>
+            </div>
             @else
             <form method="POST" action="/accounts/{!! (int) $account['id'] !!}/transactions"
                   id="transaction-form"

@@ -1005,6 +1005,12 @@ class TransactionController extends Controller
             return false;
         }
 
+        if (!$this->isModerator() && !AccountRepository::userManualOperationsAllowed((string) ($account['type'] ?? ''))) {
+            $this->setFlash('danger', 'Un compte crédit ne fonctionne que par virements : les opérations manuelles sont réservées à la modération.');
+            $this->redirect($redirect);
+            return false;
+        }
+
         $reason = AccountRepository::operationBlockedReason($account);
         if ($reason !== null) {
             $this->setFlash('danger', $reason);

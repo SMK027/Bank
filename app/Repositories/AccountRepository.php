@@ -125,7 +125,19 @@ class AccountRepository extends Repository
         'online'   => ['label' => 'Banque en ligne',      'overdraft' => false, 'cap' => false, 'interest' => true],
         'event'    => ['label' => 'Compte événementiel',  'overdraft' => false, 'cap' => false, 'interest' => false],
         'minor'    => ['label' => 'Compte mineur',        'overdraft' => false, 'cap' => false, 'interest' => false],
+        // Compte de prêt ou de crédit renouvelable : le découvert autorisé sert d'enveloppe
+        // de crédit. Ouvert par la modération uniquement, virements seulement côté titulaire.
+        'credit'   => ['label' => 'Compte crédit',        'overdraft' => true,  'cap' => false, 'interest' => false],
     ];
+
+    /** Types ouverts uniquement par la modération (jamais proposés aux utilisateurs). */
+    public const MODERATION_ONLY_TYPES = ['minor', 'credit'];
+
+    /** Indique si le type est un compte crédit. */
+    public static function isCreditType(string $type): bool
+    {
+        return $type === 'credit';
+    }
 
     /** Retourne les types de comptes éligibles aux intérêts. */
     public static function getInterestEligibleTypes(): array
@@ -200,10 +212,10 @@ class AccountRepository extends Repository
                 ARRAY_FILTER_USE_KEY
             );
         }
-        // Adultes non-pros : tous les types sauf 'minor' et 'pro'
+        // Adultes non-pros : tous les types sauf ceux réservés à la modération et 'pro'
         return array_filter(
             self::TYPES,
-            fn(string $key) => $key !== 'minor' && $key !== 'pro',
+            fn(string $key) => !in_array($key, self::MODERATION_ONLY_TYPES, true) && $key !== 'pro',
             ARRAY_FILTER_USE_KEY
         );
     }
@@ -268,7 +280,7 @@ class AccountRepository extends Repository
     public static function isAdultOnlyAccount(array $account): bool
     {
         $type = $account['type'] ?? '';
-        if (in_array($type, ['pro', 'standard', 'vault'], true)) {
+        if (in_array($type, ['pro', 'standard', 'vault', 'credit'], true)) {
             return true;
         }
         if ($type === 'joint' && (float) ($account['overdraft'] ?? 0) > 0.0) {
@@ -302,14 +314,23 @@ class AccountRepository extends Repository
         return !self::isEventType($type);
     }
 
+    /**
+     * Indique si le titulaire peut saisir des opérations manuelles (débit/crédit).
+     * Le compte crédit ne fonctionne que par virements ; la modération garde la main.
+     */
+    public static function userManualOperationsAllowed(string $type): bool
+    {
+        return self::manualOperationsAllowed($type) && !self::isCreditType($type);
+    }
+
     public static function typeAllowsCard(string $type): bool
     {
-        return !in_array($type, ['savings', 'vault', 'event'], true);
+        return !in_array($type, ['savings', 'vault', 'event', 'credit'], true);
     }
 
     public static function typeAllowsBudget(string $type): bool
     {
-        return $type !== 'event';
+        return !in_array($type, ['event', 'credit'], true);
     }
 
     // ── Suspension TPE d'un compte professionnel ─────────────────────────────

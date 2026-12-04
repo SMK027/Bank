@@ -112,9 +112,12 @@ class AccountController extends Controller
             return;
         }
 
-        // Le type 'minor' est réservé à la modération, jamais au formulaire utilisateur
-        if (($data['account_type'] ?? '') === 'minor') {
-            $this->setFlash('danger', 'Les comptes mineurs sont créés uniquement par la modération.');
+        // Les types 'minor' et 'credit' sont réservés à la modération, jamais au formulaire utilisateur
+        if (in_array($data['account_type'] ?? '', AccountRepository::MODERATION_ONLY_TYPES, true)) {
+            $this->setFlash('danger', sprintf(
+                'Les comptes de type « %s » sont ouverts uniquement par la modération.',
+                AccountRepository::TYPES[$data['account_type']]['label']
+            ));
             $this->redirect('/dashboard');
             return;
         }
