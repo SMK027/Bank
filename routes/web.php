@@ -295,6 +295,8 @@ Route::post('/moderation/loans', [ModerationLoanController::class, 'create'])->m
 Route::get('/moderation/loans/{id}', [ModerationLoanController::class, 'show'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/loans/{id}/rate', [ModerationLoanController::class, 'updateRate'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/loans/{id}/installments', [ModerationLoanController::class, 'addInstallment'])->middleware(['bank.auth', 'moderator']);
+Route::post('/moderation/loans/{id}/installments/bulk', [ModerationLoanController::class, 'bulkInstallments'])->middleware(['bank.auth', 'moderator']);
+Route::post('/moderation/loans/{id}/installments/{iid}/duplicate', [ModerationLoanController::class, 'duplicateInstallment'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/loans/{id}/installments/{iid}/cancel', [ModerationLoanController::class, 'cancelInstallment'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/loans/{id}/installments/{iid}/reschedule', [ModerationLoanController::class, 'rescheduleInstallment'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/loans/{id}/installments/{iid}/penalty', [ModerationLoanController::class, 'updatePenalty'])->middleware(['bank.auth', 'moderator']);

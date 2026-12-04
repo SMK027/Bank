@@ -263,6 +263,17 @@ $isOrphaned = empty($loan['account_id']);
                         {!! $inst['paid_at'] ? date('d/m/Y', strtotime($inst['paid_at'])) : '—' !!}
                     </td>
                     <td>
+                        <div style="display:flex;gap:0.3rem;align-items:center">
+                        @if ($canEdit && $schedulable > 0)
+                        <button type="button" class="btn btn-sm btn-outline js-open-duplicate"
+                                title="Dupliquer cette échéance"
+                                data-inst-id="{!! (int)$inst['id'] !!}"
+                                data-loan-id="{!! (int)$loan['id'] !!}"
+                                data-date="{{ date('d/m/Y', strtotime($inst['due_date'])) }}"
+                                data-base="{!! round((float)$inst['principal'] + (float)$inst['interest'], 2) !!}">
+                            <i class="bi bi-copy"></i>
+                        </button>
+                        @endif
                         @if ($inst['status'] === LoanInstallment::STATUS_PENDING && $canEdit)
                         <div style="display:flex;gap:0.3rem;align-items:center">
                         <form method="POST"
@@ -318,6 +329,7 @@ $isOrphaned = empty($loan['account_id']);
                             <i class="bi bi-calendar-event"></i>
                         </button>
                         @endif
+                        </div>
                     </td>
                 </tr>
                 @endforeach
@@ -411,6 +423,47 @@ $isOrphaned = empty($loan['account_id']);
         })();
         </script>
         @endif
+    </div>
+    <div class="card-body" style="border-top:1px solid var(--border-color);padding:1rem;">
+        <h4 style="margin:0 0 0.75rem;font-size:0.9rem;font-weight:600;">
+            <i class="bi bi-calendar-range"></i> Créer un échéancier en série
+        </h4>
+        <form method="POST" action="/moderation/loans/{!! (int)$loan['id'] !!}/installments/bulk">
+            <input type="hidden" name="csrf_token" value="{{ $csrfToken }}">
+            <div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:flex-end;">
+                <div>
+                    <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:2px">Première échéance</label>
+                    <input type="date" name="start_date" class="form-control" min="{!! date('Y-m-d') !!}" required
+                           style="font-size:0.85rem;padding:0.35rem 0.6rem;height:auto;width:auto">
+                </div>
+                <div>
+                    <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:2px">Fréquence</label>
+                    <select name="frequency" class="form-control" style="font-size:0.85rem;padding:0.35rem 0.6rem;height:auto;width:auto">
+                        @foreach (\App\Repositories\LoanInstallmentRepository::FREQUENCIES as $fKey => $fDef)
+                            <option value="{{ $fKey }}" @if ($fKey === 'monthly') selected @endif>{{ $fDef[0] }}</option>
+                            @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:2px">Montant par échéance (€)</label>
+                    <input type="number" name="amount" class="form-control" min="0.01" step="0.01" required
+                           style="font-size:0.85rem;padding:0.35rem 0.6rem;height:auto;width:150px">
+                </div>
+                <div>
+                    <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:2px">
+                        Nombre <span style="font-weight:400;color:var(--text-muted)">— vide : jusqu'au capital restant</span>
+                    </label>
+                    <input type="number" name="count" class="form-control" min="1" max="{{ \App\Repositories\LoanInstallmentRepository::MAX_SERIES }}" step="1"
+                           style="font-size:0.85rem;padding:0.35rem 0.6rem;height:auto;width:110px">
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i class="bi bi-calendar-range"></i> Générer
+                </button>
+            </div>
+            <div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px">
+                Sans nombre, la dernière échéance est réduite au reliquat du capital.
+            </div>
+        </form>
     </div>
     @elseif ($canEdit && $schedulable <= 0)
     <div class="card-body" style="border-top:1px solid var(--border-color);padding:0.75rem 1rem;
@@ -536,6 +589,55 @@ $isOrphaned = empty($loan['account_id']);
     </div>
 </div>
 
+<!-- ── Modal : dupliquer une échéance ────────────────────────────────────── -->
+<div id="modal-duplicate"
+     role="dialog" aria-modal="true" aria-labelledby="modal-duplicate-title"
+     style="display:none;position:fixed;inset:0;z-index:9999;
+            background:rgba(0,0,0,0.5);align-items:center;justify-content:center;padding:1rem">
+    <div style="background:var(--white,#fff);border-radius:var(--border-radius,8px);
+                box-shadow:0 8px 40px rgba(0,0,0,0.25);padding:1.5rem;
+                width:100%;max-width:420px;position:relative">
+        <button type="button" id="modal-duplicate-close" aria-label="Fermer"
+                style="position:absolute;top:0.75rem;right:1rem;background:none;
+                       border:none;font-size:1.4rem;cursor:pointer;color:var(--text-muted);line-height:1">
+            &times;
+        </button>
+        <h3 id="modal-duplicate-title" style="margin:0 0 0.25rem;font-size:1.05rem">
+            <i class="bi bi-copy"></i> Dupliquer l'échéance
+        </h3>
+        <p id="modal-duplicate-subtitle" style="margin:0 0 1.25rem;font-size:0.83rem;color:var(--text-muted)"></p>
+        <form id="modal-duplicate-form" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ $csrfToken }}">
+            <div class="form-group" style="margin-bottom:1rem">
+                <label for="modal-duplicate-frequency" style="font-size:0.85rem;font-weight:600;display:block;margin-bottom:4px">Fréquence des copies</label>
+                <select id="modal-duplicate-frequency" name="frequency" class="form-control">
+                    @foreach (\App\Repositories\LoanInstallmentRepository::FREQUENCIES as $fKey => $fDef)
+                            <option value="{{ $fKey }}" @if ($fKey === 'monthly') selected @endif>{{ $fDef[0] }}</option>
+                            @endforeach
+                </select>
+            </div>
+            <div class="form-group" style="margin-bottom:1rem">
+                <label for="modal-duplicate-count" style="font-size:0.85rem;font-weight:600;display:block;margin-bottom:4px">
+                    Nombre de copies
+                    <span style="font-weight:400;color:var(--text-muted)"> — vide : jusqu'au capital restant</span>
+                </label>
+                <input type="number" id="modal-duplicate-count" name="count" class="form-control"
+                       min="1" max="{{ \App\Repositories\LoanInstallmentRepository::MAX_SERIES }}" step="1" value="1">
+            </div>
+            <p style="font-size:0.78rem;color:var(--text-muted);margin:0 0 1.25rem">
+                Les copies reprennent le capital et les intérêts de l'échéance (sans pénalité),
+                à partir de la période qui suit sa date.
+            </p>
+            <div style="display:flex;gap:0.5rem">
+                <button type="submit" class="btn btn-primary" style="flex:1">
+                    <i class="bi bi-copy"></i> Dupliquer
+                </button>
+                <button type="button" id="modal-duplicate-cancel" class="btn btn-outline" style="flex:1">Annuler</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
 (function () {
     function fmt(v) {
@@ -616,8 +718,26 @@ $isOrphaned = empty($loan['account_id']);
     document.getElementById('modal-reschedule-cancel').addEventListener('click', closeRsModal);
     mRs.addEventListener('click', function (e) { if (e.target === mRs) closeRsModal(); });
 
+    /* ── Duplicate modal ── */
+    var mDup     = document.getElementById('modal-duplicate');
+    var mDupForm = document.getElementById('modal-duplicate-form');
+    document.querySelectorAll('.js-open-duplicate').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            mDupForm.action = '/moderation/loans/' + this.dataset.loanId + '/installments/' + this.dataset.instId + '/duplicate';
+            document.getElementById('modal-duplicate-subtitle').textContent =
+                'Échéance du ' + this.dataset.date + ' — ' + fmt(parseFloat(this.dataset.base) || 0);
+            mDup.style.display = 'flex';
+            document.getElementById('modal-duplicate-count').focus();
+        });
+    });
+    function closeDupModal() { mDup.style.display = 'none'; }
+    document.getElementById('modal-duplicate-close').addEventListener('click', closeDupModal);
+    document.getElementById('modal-duplicate-cancel').addEventListener('click', closeDupModal);
+    mDup.addEventListener('click', function (e) { if (e.target === mDup) closeDupModal(); });
+
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
+        if (mDup.style.display === 'flex') closeDupModal();
         if (mPen.style.display === 'flex') closePenModal();
         if (mRs.style.display  === 'flex') closeRsModal();
     });

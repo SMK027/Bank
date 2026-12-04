@@ -86,6 +86,7 @@ class AuditLogRepository extends Repository
     public const ACTION_LOAN_INSTALLMENT_REFUNDED    = 'loan.installment_refunded';
     public const ACTION_LOAN_INSTALLMENT_RESCHEDULED     = 'loan.installment_rescheduled';
     public const ACTION_LOAN_INSTALLMENT_PENALTY_UPDATED = 'loan.installment_penalty_updated';
+    public const ACTION_LOAN_INSTALLMENTS_CREATED        = 'loan.installments_created';
     public const ACTION_LOAN_CLOSED      = 'loan.closed';
     public const ACTION_LOAN_CANCELLED   = 'loan.cancelled';
     public const ACTION_LOAN_REASSIGNED  = 'loan.reassigned';
@@ -189,6 +190,7 @@ class AuditLogRepository extends Repository
         'loan.installment_refunded'  => 'Échéance de crédit reversée',
         'loan.installment_rescheduled' => 'Échéance de crédit reprogrammée',
         'loan.installment_penalty_updated' => 'Pénalité d\'échéance modifiée',
+        'loan.installments_created'        => 'Échéances créées en série',
         'loan.cancelled'           => 'Crédit annulé',
         'loan.reassigned'          => 'Crédit réaffecté à un autre compte',
         'card.toggle_status'       => 'Carte bloquée/débloquée',

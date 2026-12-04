@@ -114,6 +114,98 @@ class LoanInstallmentRepository extends Repository
         ]);
     }
 
+    /** Fréquences proposées pour la création d'échéances en série : clé => [libellé, mois, jours]. */
+    public const FREQUENCIES = [
+        'weekly'     => ['Hebdomadaire', 0, 7],
+        'biweekly'   => ['Toutes les 2 semaines', 0, 14],
+        'monthly'    => ['Mensuelle', 1, 0],
+        'quarterly'  => ['Trimestrielle', 3, 0],
+        'semiannual' => ['Semestrielle', 6, 0],
+        'annual'     => ['Annuelle', 12, 0],
+    ];
+
+    /** Nombre maximal d'échéances créées en une fois. */
+    public const MAX_SERIES = 360;
+
+    /**
+     * Date de la n-ième occurrence (n = 0 pour la date de départ) d'une série.
+     * Les fréquences mensuelles partent toujours de la date de départ et se calent
+     * sur le dernier jour du mois si besoin (31/01 → 28/02 → 31/03…).
+     */
+    public static function nthDate(string $startDate, string $frequency, int $n): string
+    {
+        [, $months, $days] = self::FREQUENCIES[$frequency];
+        $start = new \DateTimeImmutable($startDate);
+        if ($months === 0) {
+            return $start->modify('+' . ($days * $n) . ' days')->format('Y-m-d');
+        }
+        $firstOfMonth = $start->modify('first day of this month')->modify('+' . ($months * $n) . ' months');
+        $day          = min((int) $start->format('d'), (int) $firstOfMonth->format('t'));
+        return $firstOfMonth->setDate((int) $firstOfMonth->format('Y'), (int) $firstOfMonth->format('m'), $day)->format('Y-m-d');
+    }
+
+    /**
+     * Prépare une série d'échéances de même montant total (capital + intérêts, taux
+     * forfaitaire comme pour un ajout unitaire), sans rien écrire.
+     *
+     * Avec $count = null, la série se poursuit jusqu'à épuisement du capital restant à
+     * planifier, la dernière échéance étant réduite au reliquat. Avec un $count donné,
+     * la série est refusée (null) si elle dépasse ce capital.
+     *
+     * @return array<int, array{due_date:string, principal:float, interest:float}>|null
+     */
+    public static function planSeries(
+        string $startDate,
+        string $frequency,
+        float $amount,
+        ?int $count,
+        float $annualRate,
+        float $schedulablePrincipal
+    ): ?array {
+        $rate      = $annualRate / 100.0;
+        $principal = round($amount / (1 + $rate), 2);
+        if ($principal <= 0 || $schedulablePrincipal <= 0) {
+            return null;
+        }
+
+        $plan      = [];
+        $remaining = round($schedulablePrincipal, 2);
+        $max       = $count ?? self::MAX_SERIES;
+        for ($i = 0; $i < $max && $remaining > 0.005; $i++) {
+            $p = $principal;
+            if ($p > $remaining + 0.005) {
+                if ($count !== null) {
+                    return null; // dépasse le capital restant à planifier
+                }
+                $p = $remaining;
+            }
+            $interest = $p === $principal ? round($amount - $principal, 2) : round($p * $rate, 2);
+            $plan[]    = ['due_date' => self::nthDate($startDate, $frequency, $i), 'principal' => $p, 'interest' => $interest];
+            $remaining = round($remaining - $p, 2);
+        }
+        if ($count !== null && count($plan) < $count) {
+            return null; // capital épuisé avant la fin de la série
+        }
+        return $plan;
+    }
+
+    /**
+     * Enregistre une série préparée par planSeries() dans une seule transaction.
+     *
+     * @param array<int, array{due_date:string, principal:float, interest:float}> $plan
+     * @return int[] IDs créés
+     */
+    public function addSeries(int $loanId, array $plan): array
+    {
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($loanId, $plan) {
+            $ids = [];
+            foreach ($plan as $row) {
+                $ids[] = $this->addInstallment($loanId, $row['due_date'], $row['principal'], $row['interest']);
+            }
+            return $ids;
+        });
+    }
+
     /**
      * Recalcule les intérêts de toutes les mensualités en attente suite à un changement de taux.
      *

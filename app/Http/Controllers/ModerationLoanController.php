@@ -343,6 +343,141 @@ class ModerationLoanController extends Controller
         $this->redirect('/moderation/loans/' . $loanId);
     }
 
+    // ── Création d'échéances en série ────────────────────────────────────────
+
+    /**
+     * Crée une série d'échéances de même montant à partir d'une date, d'une fréquence
+     * et d'un nombre (vide = jusqu'à épuisement du capital restant à planifier).
+     */
+    public function bulkInstallments(string $id)
+    {
+        $loanId = (int) $id;
+        $data   = $this->getPostData(['start_date', 'frequency', 'amount', 'count']);
+
+        $this->createSeries(
+            $loanId,
+            trim((string) $data['start_date']),
+            (string) $data['frequency'],
+            parse_amount($data['amount']) ?? 0.0,
+            trim((string) $data['count']),
+            null
+        );
+    }
+
+    /**
+     * Duplique une échéance existante : les copies reprennent son montant (hors pénalité)
+     * et suivent sa date selon la fréquence choisie.
+     */
+    public function duplicateInstallment(string $id, string $iid)
+    {
+        $loanId      = (int) $id;
+        $installment = $this->installmentModel->find((int) $iid);
+        if (!$installment || (int) $installment['loan_id'] !== $loanId) {
+            $this->setFlash('danger', 'Échéance introuvable.');
+            $this->redirect('/moderation/loans/' . $loanId);
+            return;
+        }
+
+        $data      = $this->getPostData(['frequency', 'count']);
+        $frequency = (string) $data['frequency'];
+        if (!isset(LoanInstallmentRepository::FREQUENCIES[$frequency])) {
+            $this->setFlash('danger', 'Fréquence invalide.');
+            $this->redirect('/moderation/loans/' . $loanId);
+            return;
+        }
+
+        $this->createSeries(
+            $loanId,
+            LoanInstallmentRepository::nthDate(substr((string) $installment['due_date'], 0, 10), $frequency, 1),
+            $frequency,
+            round((float) $installment['principal'] + (float) $installment['interest'], 2),
+            trim((string) $data['count']),
+            (int) $installment['id']
+        );
+    }
+
+    private function createSeries(int $loanId, string $startDate, string $frequency, float $amount, string $countRaw, ?int $sourceId): void
+    {
+        $back = '/moderation/loans/' . $loanId;
+        $loan = $this->loanModel->find($loanId);
+        if (!$loan || !in_array($loan['status'], [LoanRepository::STATUS_PENDING, LoanRepository::STATUS_ACTIVE], true)) {
+            $this->setFlash('danger', 'Impossible d\'ajouter des échéances à ce crédit.');
+            $this->redirect($back);
+            return;
+        }
+
+        $fail = function (string $msg) use ($back) {
+            $this->setFlash('danger', $msg);
+            $this->redirect($back);
+        };
+
+        if (!isset(LoanInstallmentRepository::FREQUENCIES[$frequency])) {
+            $fail('Fréquence invalide.');
+            return;
+        }
+        $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $startDate);
+        if (!$d || $d->format('Y-m-d') !== $startDate) {
+            $fail('Date de première échéance invalide.');
+            return;
+        }
+        if ($startDate < date('Y-m-d')) {
+            $fail('La première échéance ne peut pas être dans le passé.');
+            return;
+        }
+        if ($amount <= 0) {
+            $fail('Le montant de l\'échéance doit être positif.');
+            return;
+        }
+        $count = null;
+        if ($countRaw !== '') {
+            if (!ctype_digit($countRaw) || (int) $countRaw < 1 || (int) $countRaw > LoanInstallmentRepository::MAX_SERIES) {
+                $fail(sprintf('Le nombre d\'échéances doit être compris entre 1 et %d.', LoanInstallmentRepository::MAX_SERIES));
+                return;
+            }
+            $count = (int) $countRaw;
+        }
+
+        $schedulable = $this->loanModel->getSchedulablePrincipal($loanId);
+        if ($schedulable <= 0) {
+            $fail('Tout le capital du crédit est déjà planifié.');
+            return;
+        }
+
+        $plan = LoanInstallmentRepository::planSeries(
+            $startDate, $frequency, $amount, $count, (float) $loan['annual_rate'], $schedulable
+        );
+        if ($plan === null) {
+            $fail(sprintf(
+                'Cette série dépasse le capital restant à planifier (%s €). Réduisez le nombre ou laissez-le vide pour s\'arrêter au capital restant.',
+                number_format($schedulable, 2, ',', ' ')
+            ));
+            return;
+        }
+
+        $ids   = $this->installmentModel->addSeries($loanId, $plan);
+        $total = array_sum(array_map(fn ($r) => $r['principal'] + $r['interest'], $plan));
+
+        AuditLogRepository::log($this->getCurrentUserId(), AuditLogRepository::ACTION_LOAN_INSTALLMENTS_CREATED, [
+            'loan_id'               => $loanId,
+            'source_installment_id' => $sourceId,
+            'frequency'             => $frequency,
+            'amount'                => $amount,
+            'count'                 => count($ids),
+            'first_due_date'        => $plan[0]['due_date'],
+            'last_due_date'         => end($plan)['due_date'],
+            'installment_ids'       => $ids,
+        ], targetAccountId: (int) $loan['account_id']);
+
+        $this->setFlash('success', sprintf(
+            '%d échéance(s) créée(s) du %s au %s, pour un total de %s €.',
+            count($ids),
+            date('d/m/Y', strtotime($plan[0]['due_date'])),
+            date('d/m/Y', strtotime(end($plan)['due_date'])),
+            number_format($total, 2, ',', ' ')
+        ));
+        $this->redirect($back);
+    }
+
     // ── Replanifier une mensualité échouée ───────────────────────────────────
 
     public function rescheduleInstallment(string $id, string $iid)
