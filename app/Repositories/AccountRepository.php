@@ -533,10 +533,16 @@ class AccountRepository extends Repository
         $deferredDebitModel = new DeferredDebitRepository();
         $balance -= $deferredDebitModel->getPendingTotalByAccount($accountId);
 
-        // Déduire les échéances de crédit en attente
+        // Déduire les échéances de crédit en attente exigibles d'ici la fin du mois
+        // en cours (les échéances en retard restent comptées) : les échéances
+        // ultérieures fausseraient le solde réellement disponible.
         $installmentModel      = new LoanInstallmentRepository();
         $upcomingInstallments  = $installmentModel->getUpcomingByAccount($accountId);
+        $monthEndDate          = date('Y-m-t');
         foreach ($upcomingInstallments as $inst) {
+            if (substr((string) $inst['due_date'], 0, 10) > $monthEndDate) {
+                continue;
+            }
             $balance -= (float) $inst['amount'];
         }
 
@@ -653,18 +659,20 @@ class AccountRepository extends Repository
             $result[(int) $row['account_id']]['pending_debits'] += (float) $row['total'];
         }
 
-        // 6. Échéances de crédit à venir (crédits actifs / en cours d'approbation)
+        // 6. Échéances de crédit exigibles d'ici la fin du mois en cours
+        //    (crédits actifs / en cours d'approbation, retards compris)
         $stmt = $pdo->prepare(
             "SELECT l.account_id AS aid, SUM(li.amount) AS total
                FROM loan_installments li
                JOIN loans l ON l.id = li.loan_id
               WHERE li.status = ?
+                AND li.due_date <= ?
                 AND l.status IN (?, ?)
                 AND l.account_id IN ($placeholders)
               GROUP BY l.account_id"
         );
         $stmt->execute(array_merge(
-            [LoanInstallmentRepository::STATUS_PENDING, LoanRepository::STATUS_PENDING, LoanRepository::STATUS_ACTIVE],
+            [LoanInstallmentRepository::STATUS_PENDING, date('Y-m-t'), LoanRepository::STATUS_PENDING, LoanRepository::STATUS_ACTIVE],
             $ids
         ));
         foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $row) {
