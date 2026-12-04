@@ -80,6 +80,7 @@
                         'meta'    => [],
                         'penalty' => (float) ($inst['penalty'] ?? 0),
                         'dateOnly' => true,
+                        'url'     => $inst['loan_url'] ?? null,
                     ];
                 }
                 usort($upItems, fn ($x, $y) => $x['ts'] <=> $y['ts']);
@@ -139,7 +140,13 @@
                             <li class="tx-row {{ $it['credit'] ? 'is-income' : 'is-expense' }} {{ $it['overdue'] ? 'is-overdue' : '' }}">
                                 <span class="tx-row__icon" aria-hidden="true"><i class="bi {{ $it['icon'] }}"></i></span>
                                 <div class="tx-row__main">
-                                    <div class="tx-row__title">{{ $it['title'] }}</div>
+                                    <div class="tx-row__title">
+                                        @if (!empty($it['url']))
+                                            <a href="{{ $it['url'] }}" title="Voir le détail du crédit">{{ $it['title'] }} <i class="bi bi-box-arrow-up-right" aria-hidden="true" style="font-size:0.75em"></i></a>
+                                        @else
+                                            {{ $it['title'] }}
+                                        @endif
+                                    </div>
                                     <div class="tx-row__meta">
                                         <span class="badge up-kind up-kind--{{ $it['kind'] }}">{{ $it['kindLabel'] }}</span>
                                         <span class="up-date {{ $it['overdue'] ? 'text-danger' : '' }}">

@@ -710,9 +710,22 @@ class AccountController extends Controller
         // Re-tri par date d'exécution prévue
         usort($upcomingDebits, fn($a, $b) => strcmp($a['scheduled_at'], $b['scheduled_at']));
 
-        // Échéances de crédit à venir (pending, sur ce compte)
+        // Échéances de crédit à venir (pending, sur ce compte) : seules celles exigibles
+        // d'ici la fin du mois en cours (retards compris) sont listées, les suivantes
+        // restent consultables depuis le détail du crédit.
         $installmentModel         = new LoanInstallmentRepository();
-        $upcomingLoanInstallments = $installmentModel->getUpcomingByAccount($accountId);
+        $monthEndDate             = date('Y-m-t');
+        $upcomingLoanInstallments = [];
+        foreach ($installmentModel->getUpcomingByAccount($accountId) as $inst) {
+            if (substr((string) $inst['due_date'], 0, 10) > $monthEndDate) {
+                continue;
+            }
+            // Lien vers le crédit : fiche de modération, ou fiche client pour le titulaire du crédit.
+            $inst['loan_url'] = $isModerator
+                ? '/moderation/loans/' . (int) $inst['loan_id']
+                : ((int) $inst['loan_user_id'] === $userId ? '/loans/' . (int) $inst['loan_id'] : null);
+            $upcomingLoanInstallments[] = $inst;
+        }
 
         // Débits différés en attente (encours carte)
         $pendingDeferredDebits = [];

@@ -77,7 +77,7 @@ class LoanInstallmentRepository extends Repository
     public function getUpcomingByAccount(int $accountId): array
     {
         $stmt = $this->getPdo()->prepare(
-            'SELECT li.*, l.loan_type, l.annual_rate
+            'SELECT li.*, l.loan_type, l.annual_rate, l.user_id AS loan_user_id
              FROM `loan_installments` li
              JOIN `loans` l ON l.id = li.loan_id
              WHERE li.status = ?
