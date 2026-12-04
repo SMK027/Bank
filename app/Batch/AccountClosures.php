@@ -59,6 +59,41 @@ class AccountClosures extends BatchProcess
         $closed = 0;
         $errors = 0;
 
+        /* ── 0. Résiliations programmées échues : désactivation du compte ──────
+         * Le compte rejoint ensuite le circuit normal (suppression au 1er du mois
+         * suivant). Si la désactivation est bloquée (solde négatif, débits différés
+         * en attente), la programmation est conservée et retentée au prochain passage.
+         */
+        foreach ($accountModel->getDueScheduledDisables() as $sched) {
+            $sid     = (int) $sched['id'];
+            $blocked = $accountModel->disableBlockedReason($sid);
+            if ($blocked !== null) {
+                $this->log(sprintf("[%s] Résiliation programmée du compte #%d reportée : %s.\n", date('Y-m-d H:i:s'), $sid, $blocked));
+                // Prévenir une seule fois, le jour prévu (le traitement passe chaque jour).
+                if ($sched['scheduled_disable_at'] === date('Y-m-d')) $notifModel->notify(
+                    (int) $sched['user_id'],
+                    'account_disable_blocked',
+                    'Résiliation programmée en attente',
+                    sprintf('La résiliation programmée de votre compte « %s » ne peut pas encore être effectuée : %s. Elle sera retentée automatiquement.', $sched['name'], $blocked),
+                    '/accounts/' . $sid
+                );
+                continue;
+            }
+            $accountModel->disableAccount($sid);
+            AuditLogRepository::log(null, AuditLogRepository::ACTION_ACCOUNT_DISABLE, [
+                'name'      => $sched['name'],
+                'scheduled' => $sched['scheduled_disable_at'],
+            ], targetUserId: (int) $sched['user_id'], targetAccountId: $sid);
+            $notifModel->notify(
+                (int) $sched['user_id'],
+                'account_disabled',
+                'Compte « ' . $sched['name'] . ' » désactivé',
+                'La résiliation programmée de votre compte a pris effet : il sera définitivement supprimé au 1er du mois prochain.',
+                '/accounts/' . $sid
+            );
+            $this->log(sprintf("[%s] Compte #%d désactivé (résiliation programmée au %s).\n", date('Y-m-d H:i:s'), $sid, $sched['scheduled_disable_at']));
+        }
+
         // Détection du mode forçage :
         //   - appel depuis la modération : run(['--force'])
         //   - commande      : php artisan bank:process-account-closures --force

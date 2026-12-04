@@ -1201,6 +1201,95 @@ class AccountController extends Controller
         $this->redirect('/accounts/' . $accountId);
     }
 
+    /**
+     * Programme la résiliation d'un compte à une date future (titulaire ou modération).
+     * À cette date le compte est désactivé, puis supprimé au 1er du mois suivant.
+     */
+    public function scheduleDisable(string $id)
+    {
+        $accountId = (int) $id;
+        $userId    = $this->getCurrentUserId();
+        $account   = $this->accountModel->find($accountId);
+        if (!$account || (!$this->accountModel->isOwner($accountId, $userId) && !$this->isModerator())) {
+            $this->setFlash('danger', 'Accès refusé.');
+            $this->redirect('/dashboard');
+            return;
+        }
+        $back = '/accounts/' . $accountId;
+        if (!empty($account['disabled_at'])) {
+            $this->setFlash('info', 'Ce compte est déjà en cours de résiliation.');
+            $this->redirect($back);
+            return;
+        }
+
+        $raw  = trim((string) request()->post('scheduled_disable_at', ''));
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $raw);
+        if (!$date || $date->format('Y-m-d') !== $raw) {
+            $this->setFlash('danger', 'Date de résiliation invalide.');
+            $this->redirect($back);
+            return;
+        }
+        if ($raw <= date('Y-m-d')) {
+            $this->setFlash('danger', 'La date de résiliation programmée doit être postérieure à aujourd\'hui (pour une résiliation immédiate, utilisez « Désactiver »).');
+            $this->redirect($back);
+            return;
+        }
+        if ($raw > date('Y-m-d', strtotime('+5 years'))) {
+            $this->setFlash('danger', 'La résiliation ne peut pas être programmée à plus de 5 ans.');
+            $this->redirect($back);
+            return;
+        }
+
+        $this->accountModel->scheduleDisable($accountId, $raw, $userId);
+        AuditLogRepository::log($userId, AuditLogRepository::ACTION_ACCOUNT_DISABLE_SCHEDULED, [
+            'name' => $account['name'] ?? '?',
+            'date' => $raw,
+        ], targetUserId: (int) $account['user_id'], targetAccountId: $accountId);
+
+        if ((int) $account['user_id'] !== $userId) {
+            (new \App\Repositories\NotificationRepository())->notify(
+                (int) $account['user_id'],
+                'account_disable_scheduled',
+                'Résiliation programmée',
+                sprintf('La modération a programmé la résiliation de votre compte « %s » au %s.', $account['name'], $date->format('d/m/Y')),
+                $back
+            );
+        }
+
+        $this->setFlash('success', sprintf(
+            'Résiliation programmée : le compte sera désactivé le %s, puis supprimé définitivement le %s.',
+            $date->format('d/m/Y'),
+            $date->modify('first day of next month')->format('d/m/Y')
+        ));
+        $this->redirect($back);
+    }
+
+    /** Annule une résiliation programmée (titulaire ou modération). */
+    public function unscheduleDisable(string $id)
+    {
+        $accountId = (int) $id;
+        $userId    = $this->getCurrentUserId();
+        $account   = $this->accountModel->find($accountId);
+        if (!$account || (!$this->accountModel->isOwner($accountId, $userId) && !$this->isModerator())) {
+            $this->setFlash('danger', 'Accès refusé.');
+            $this->redirect('/dashboard');
+            return;
+        }
+        if (empty($account['scheduled_disable_at'])) {
+            $this->setFlash('info', 'Aucune résiliation n\'est programmée sur ce compte.');
+            $this->redirect('/accounts/' . $accountId);
+            return;
+        }
+
+        $this->accountModel->cancelScheduledDisable($accountId);
+        AuditLogRepository::log($userId, AuditLogRepository::ACTION_ACCOUNT_DISABLE_UNSCHEDULED, [
+            'name' => $account['name'] ?? '?',
+            'date' => $account['scheduled_disable_at'],
+        ], targetUserId: (int) $account['user_id'], targetAccountId: $accountId);
+        $this->setFlash('success', 'Résiliation programmée annulée.');
+        $this->redirect('/accounts/' . $accountId);
+    }
+
     public function enableAccount(string $id)
     {
         $accountId   = (int) $id;

@@ -39,6 +39,8 @@ class AuditLogRepository extends Repository
     public const ACTION_ACCOUNT_FREEZE   = 'account.freeze';
     public const ACTION_ACCOUNT_UNFREEZE = 'account.unfreeze';
     public const ACTION_ACCOUNT_DISABLE  = 'account.disable';
+    public const ACTION_ACCOUNT_DISABLE_SCHEDULED = 'account.disable_scheduled';
+    public const ACTION_ACCOUNT_DISABLE_UNSCHEDULED = 'account.disable_unscheduled';
     public const ACTION_ACCOUNT_ENABLE   = 'account.enable';
     public const ACTION_ACCOUNT_CLOSE    = 'account.close';
     public const ACTION_ACCOUNT_AGIOS    = 'account.agios';
@@ -118,6 +120,7 @@ class AuditLogRepository extends Repository
     // Virements récurrents (cron)
     public const ACTION_TRANSFER_RECURRING_EXEC = 'transfer_recurring.execute';
     public const ACTION_TRANSFER_RECURRING_FAIL = 'transfer_recurring.fail';
+    public const ACTION_TRANSFER_RECURRING_REVOKED = 'transfer_recurring.revoked';
 
     // Cartes bancaires & API de paiement
     public const ACTION_CARD_CREATE          = 'card.create';
@@ -175,6 +178,8 @@ class AuditLogRepository extends Repository
         'account.control_start'    => 'Prise de main compte activée',
         'account.control_stop'     => 'Prise de main compte désactivée',
         'account.disable'          => 'Compte désactivé (résiliation)',
+        'account.disable_scheduled'   => 'Résiliation de compte programmée',
+        'account.disable_unscheduled' => 'Résiliation programmée annulée',
         'account.enable'           => 'Compte réactivé',
         'account.close'            => 'Compte clôturé',
         'account.force_close'      => 'Clôture forcée des comptes désactivés',
@@ -221,6 +226,7 @@ class AuditLogRepository extends Repository
         'transfer_recurring.cancel'  => 'Virement récurrent annulé',
         'transfer_recurring.execute' => 'Virement récurrent exécuté',
         'transfer_recurring.fail'    => 'Virement récurrent échoué',
+        'transfer_recurring.revoked' => 'Virement récurrent révoqué automatiquement',
         'direct_debit.create'      => 'Prélèvement créé',
         'direct_debit.cancel'      => 'Prélèvement annulé',
         'direct_debit.reject'      => 'Prélèvement rejeté',

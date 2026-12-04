@@ -92,6 +92,8 @@ Route::get('/accounts/{id}/transfer', [AccountController::class, 'transferForm']
 Route::post('/accounts/{id}/transfer', [AccountController::class, 'transfer'])->middleware(['bank.auth']);
 Route::post('/accounts/{id}/disable', [AccountController::class, 'disableAccount'])->middleware(['bank.auth']);
 Route::post('/accounts/{id}/enable', [AccountController::class, 'enableAccount'])->middleware(['bank.auth']);
+Route::post('/accounts/{id}/schedule-disable', [AccountController::class, 'scheduleDisable'])->middleware(['bank.auth']);
+Route::post('/accounts/{id}/unschedule-disable', [AccountController::class, 'unscheduleDisable'])->middleware(['bank.auth']);
 Route::post('/accounts/{id}/toggle-hidden', [AccountController::class, 'toggleHidden'])->middleware(['bank.auth']);
 
 // --- Transactions ---

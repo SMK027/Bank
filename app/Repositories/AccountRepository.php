@@ -811,7 +811,62 @@ class AccountRepository extends Repository
 
     public function disableAccount(int $accountId): bool
     {
-        return $this->update($accountId, ['disabled_at' => date('Y-m-d H:i:s')]);
+        // Une désactivation (immédiate ou programmée échue) remplace toute programmation.
+        return $this->update($accountId, [
+            'disabled_at'          => date('Y-m-d H:i:s'),
+            'scheduled_disable_at' => null,
+            'scheduled_disable_by' => null,
+        ]);
+    }
+
+    /**
+     * Raison empêchant la désactivation d'un compte (null si elle est possible) :
+     * solde négatif ou débits différés en attente d'encaissement.
+     */
+    public function disableBlockedReason(int $accountId): ?string
+    {
+        $account = $this->find($accountId);
+        $balance = $this->getBalance($accountId);
+        if ($balance < 0) {
+            return sprintf(
+                'le solde est négatif (%s %s) : le découvert doit être apuré avant la résiliation',
+                number_format($balance, 2, ',', ' '),
+                $account['currency'] ?? 'EUR'
+            );
+        }
+        $pending = (new DeferredDebitRepository())->getPendingByAccount($accountId);
+        if (!empty($pending)) {
+            return sprintf('%d opération(s) à débit différé sont en attente d\'encaissement', count($pending));
+        }
+        return null;
+    }
+
+    /** Programme la désactivation d'un compte à une date (Y-m-d). */
+    public function scheduleDisable(int $accountId, string $date, int $byUserId): bool
+    {
+        return $this->update($accountId, [
+            'scheduled_disable_at' => $date,
+            'scheduled_disable_by' => $byUserId,
+        ]);
+    }
+
+    /** Annule une résiliation programmée. */
+    public function cancelScheduledDisable(int $accountId): bool
+    {
+        return $this->update($accountId, ['scheduled_disable_at' => null, 'scheduled_disable_by' => null]);
+    }
+
+    /**
+     * Comptes actifs dont la désactivation programmée est échue.
+     */
+    public function getDueScheduledDisables(): array
+    {
+        $stmt = $this->getPdo()->prepare(
+            'SELECT * FROM `accounts`
+              WHERE `disabled_at` IS NULL AND `scheduled_disable_at` IS NOT NULL AND `scheduled_disable_at` <= ?'
+        );
+        $stmt->execute([date('Y-m-d')]);
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
     }
 
     /**

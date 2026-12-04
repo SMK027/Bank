@@ -168,6 +168,40 @@ class ScheduledOperations extends BatchProcess
             $userId        = (int) ($recurring['user_id'] ?? 0);
             $ok            = true;
 
+            // Révocation automatique : la première condition de fin atteinte met fin au virement.
+            $revoke = function (string $reason, string $detail) use ($recurringTransferModel, $accountModel, $notifyWithGuardians, $recId, $fromAccountId, $amount): void {
+                $recurringTransferModel->revoke($recId, $reason);
+                AuditLogRepository::log(null, AuditLogRepository::ACTION_TRANSFER_RECURRING_REVOKED, [
+                    'recurring_id' => $recId, 'reason' => $reason, 'amount' => $amount,
+                ], targetAccountId: $fromAccountId);
+                $acc = $accountModel->find($fromAccountId);
+                if ($acc) {
+                    $notifyWithGuardians(
+                        (int) $acc['user_id'],
+                        $fromAccountId,
+                        'recurring_transfer_revoked',
+                        'Virement récurrent #' . $recId . ' terminé',
+                        'Le virement récurrent de ' . number_format($amount, 2, ',', ' ') . ' ' . ($acc['currency'] ?? '€') . ' a été révoqué automatiquement : ' . $detail . '.'
+                    );
+                }
+                $this->log(sprintf("[%s] Virement récurrent #%d révoqué (%s).\n", date('Y-m-d H:i:s'), $recId, $reason));
+            };
+
+            if (!empty($recurring['end_at']) && substr((string) $recurring['next_execution_at'], 0, 10) > $recurring['end_at']) {
+                $revoke('end_date', 'sa date de fin (' . date('d/m/Y', strtotime($recurring['end_at'])) . ') est dépassée');
+                continue;
+            }
+            if ($recurring['target_balance'] !== null
+                && $accountModel->getBalance($toAccountId) >= (float) $recurring['target_balance']) {
+                $revoke('target_balance', 'le compte destinataire a atteint le solde cible de ' . number_format((float) $recurring['target_balance'], 2, ',', ' '));
+                continue;
+            }
+            if ($recurring['min_source_balance'] !== null
+                && $accountModel->getBalance($fromAccountId) - $amount < (float) $recurring['min_source_balance']) {
+                $revoke('source_floor', 'le virement aurait fait passer le compte émetteur sous le solde plancher de ' . number_format((float) $recurring['min_source_balance'], 2, ',', ' '));
+                continue;
+            }
+
             // Vérifier que le compte émetteur n'est pas gelé
             if ($accountModel->isFrozen($fromAccountId)) {
                 $this->log(sprintf(
@@ -323,7 +357,7 @@ class ScheduledOperations extends BatchProcess
                     $fromAccountId, $toAccountId, $userId, $amount, $motif, null, $debitTxId, $creditTxId,
                     $fromCurrency, $toCurrency, $exchangeRate, $convertedAmount
                 );
-                $recurringTransferModel->markExecuted($recId);
+                $recurringTransferModel->markExecuted($recId, true);
                 AuditLogRepository::log(null, AuditLogRepository::ACTION_TRANSFER_RECURRING_EXEC, ['amount' => $amount, 'from_account' => $fromAccountId, 'to_account' => $toAccountId], targetAccountId: $fromAccountId);
                 // Seuil d'alerte
                 if (\App\Repositories\AccountRepository::crossedAlertThreshold($fromAccount, $balance, $balance - $amount)) {
@@ -345,6 +379,20 @@ class ScheduledOperations extends BatchProcess
                     "[%s] Virement récurrent #%d exécuté : compte #%d → #%d — %.2f\n",
                     date('Y-m-d H:i:s'), $recId, $fromAccountId, $toAccountId, $amount
                 ));
+
+                // Conditions de fin atteintes par cette exécution : inutile d'attendre l'échéance suivante.
+                $done = (int) ($recurring['executed_count'] ?? 0) + 1;
+                if (!empty($recurring['max_occurrences']) && $done >= (int) $recurring['max_occurrences']) {
+                    $revoke('occurrences', sprintf('les %d occurrences prévues ont été effectuées', (int) $recurring['max_occurrences']));
+                } elseif ($recurring['target_balance'] !== null
+                    && $accountModel->getBalance($toAccountId) >= (float) $recurring['target_balance']) {
+                    $revoke('target_balance', 'le compte destinataire a atteint le solde cible de ' . number_format((float) $recurring['target_balance'], 2, ',', ' '));
+                } elseif (!empty($recurring['end_at'])) {
+                    $next = $recurringTransferModel->find($recId)['next_execution_at'] ?? null;
+                    if ($next && substr((string) $next, 0, 10) > $recurring['end_at']) {
+                        $revoke('end_date', 'la dernière occurrence avant la date de fin (' . date('d/m/Y', strtotime($recurring['end_at'])) . ') a été effectuée');
+                    }
+                }
             } catch (\Throwable $e) {
                 $this->log(sprintf(
                     "[%s] ERREUR virement récurrent #%d : %s\n",

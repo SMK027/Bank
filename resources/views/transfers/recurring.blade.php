@@ -59,7 +59,13 @@ $items = $items ?? [];
                         </td>
                         <td style="white-space:nowrap;">
                             <i class="bi bi-arrow-clockwise" style="font-size:0.8rem;opacity:0.6;"></i>
-                            tous les {!! (int) $r['interval_days'] !!} j
+                            {{ \App\Repositories\RecurringTransferRepository::scheduleLabel($r) }}
+                            @php $__end = \App\Repositories\RecurringTransferRepository::endConditionLabels($r); @endphp
+                            @if ($__end)
+                            <div style="font-size:0.75rem;color:var(--text-muted);white-space:normal;">
+                                <i class="bi bi-stop-circle"></i> {{ implode(' · ', $__end) }}
+                            </div>
+                            @endif
                         </td>
                         <td style="font-size:0.88rem; white-space:nowrap;">
                             @if (($r['status'] ?? '') === 'active')
@@ -76,7 +82,7 @@ $items = $items ?? [];
                             @if (($r['status'] ?? '') === 'active')
                                 <span class="badge badge-success">Actif</span>
                             @else
-                                <span class="badge badge-secondary">Annulé</span>
+                                <span class="badge badge-secondary">{{ \App\Repositories\RecurringTransferRepository::statusLabel($r) }}</span>
                             @endif
                         </td>
                         <td>

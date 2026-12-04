@@ -21,6 +21,8 @@ class TimeAdvance extends BatchProcess
         ['transactions',        'scheduled_at',      'datetime', null],
         ['transfers',           'scheduled_at',      'datetime', null],
         ['recurring_transfers', 'next_execution_at', 'datetime', null],
+        ['recurring_transfers', 'end_at',            'date',     'active'],
+        ['accounts',            'scheduled_disable_at', 'date',  null],
         ['mandates',            'next_execution_at', 'datetime', null],
         ['direct_debits',       'scheduled_at',      'datetime', null],
         ['deferred_debits',     'period_end_date',   'date',     'pending'],

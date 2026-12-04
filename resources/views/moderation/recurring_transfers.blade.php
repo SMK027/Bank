@@ -177,13 +177,14 @@
         list.forEach(function (rt) {
             var st   = rt.status || 'active';
             var bCls = STATUS_BADGES[st] || 'badge-secondary';
-            var bLbl = STATUS_LABELS[st] || st;
+            var bLbl = (st !== 'active' && rt.status_label) ? rt.status_label : (STATUS_LABELS[st] || st);
             var motifCell = rt.motif
                 ? '<span title="' + esc(rt.motif) + '">' + esc(rt.motif) + '</span>'
                 : '<span style="color:var(--text-muted)">—</span>';
-            var intervalCell = rt.interval_days
-                ? rt.interval_days + '\u00a0j'
-                : '—';
+            var intervalCell = esc(rt.schedule_label || '—')
+                + (rt.end_conditions && rt.end_conditions.length
+                    ? '<div style="font-size:0.72rem;color:var(--text-muted)"><i class="bi bi-stop-circle"></i> ' + esc(rt.end_conditions.join(' · ')) + '</div>'
+                    : '');
             var actionCell;
             if (st === 'active') {
                 var curDate = fmtDateInput(rt.next_execution_at);

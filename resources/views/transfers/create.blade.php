@@ -225,7 +225,7 @@ $personalSenderSharedAccounts = array_values(array_filter($sharedAccounts, fn(ar
                                            class="form-control"
                                            placeholder="jj/mm/aaaa hh:mm">
                                 </div>
-                                <div style="width:140px;">
+                                <div style="width:140px;" id="interval_days-wrap-p">
                                     <label for="interval_days-p" class="form-label" style="font-size:0.85rem; color:var(--text-muted);">
                                         <i class="bi bi-arrow-clockwise"></i> Intervalle (jours)
                                     </label>
@@ -233,6 +233,7 @@ $personalSenderSharedAccounts = array_values(array_filter($sharedAccounts, fn(ar
                                            class="form-control" min="1" step="1" placeholder="Ex : 30">
                                 </div>
                             </div>
+                            @include('transfers._recurring_options', ['f' => 'p'])
                             <div id="warn-p-recur" class="alert alert-warning" style="display:none; margin-top:0.4rem; padding:0.5rem 0.75rem;">
                                 <i class="bi bi-exclamation-triangle-fill"></i>
                                 <span id="warn-p-recur-text"></span>
@@ -382,7 +383,7 @@ $personalSenderSharedAccounts = array_values(array_filter($sharedAccounts, fn(ar
                                            class="form-control"
                                            placeholder="jj/mm/aaaa hh:mm">
                                 </div>
-                                <div style="width:140px;">
+                                <div style="width:140px;" id="interval_days-wrap-m">
                                     <label for="interval_days-m" class="form-label" style="font-size:0.85rem; color:var(--text-muted);">
                                         <i class="bi bi-arrow-clockwise"></i> Intervalle (jours)
                                     </label>
@@ -390,6 +391,7 @@ $personalSenderSharedAccounts = array_values(array_filter($sharedAccounts, fn(ar
                                            class="form-control" min="1" step="1" placeholder="Ex : 30">
                                 </div>
                             </div>
+                            @include('transfers._recurring_options', ['f' => 'm'])
                             <div id="warn-m-recur" class="alert alert-warning" style="display:none; margin-top:0.4rem; padding:0.5rem 0.75rem;">
                                 <i class="bi bi-exclamation-triangle-fill"></i>
                                 <span id="warn-m-recur-text"></span>
@@ -878,6 +880,26 @@ $personalSenderSharedAccounts = array_values(array_filter($sharedAccounts, fn(ar
         if (form === 'p' && typeof checkPersonal === 'function') checkPersonal();
         if (form === 'm' && typeof checkMod      === 'function') checkMod();
     };
+
+    // Périodicité : intervalle en jours ou jour fixe du mois
+    document.querySelectorAll('.js-recurrence-mode').forEach(function (sel) {
+        function sync() {
+            var f       = sel.dataset.form;
+            var monthly = sel.value === 'monthly';
+            var iw = document.getElementById('interval_days-wrap-' + f);
+            var dw = document.getElementById('execution_day-wrap-' + f);
+            var dh = document.getElementById('execution_day-hint-' + f);
+            if (iw) iw.style.display = monthly ? 'none' : '';
+            if (dw) dw.style.display = monthly ? '' : 'none';
+            if (dh) dh.style.display = monthly ? '' : 'none';
+            var iv = document.getElementById('interval_days-' + f);
+            var dv = document.getElementById('execution_day-' + f);
+            if (monthly && iv) iv.value = '';
+            if (!monthly && dv) dv.value = '';
+        }
+        sel.addEventListener('change', sync);
+        sync();
+    });
 
     // Validation date dans checkPersonal et checkMod (ajoutée via patch)
     /**

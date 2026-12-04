@@ -119,7 +119,8 @@ class TransferController extends Controller
         $this->requireFeature('transfers.create');
 
         $userId = $this->getCurrentUserId();
-        $data   = $this->getPostData(['from_account_id', 'to_account_id', 'amount', 'motif', 'mode', 'scheduled_at', 'interval_days', 'first_execution_at']);
+        $data   = $this->getPostData(['from_account_id', 'to_account_id', 'amount', 'motif', 'mode', 'scheduled_at', 'interval_days', 'first_execution_at',
+            'recurrence_mode', 'execution_day', 'max_occurrences', 'end_date', 'target_balance', 'min_source_balance']);
 
         $fromId      = (int) $data['from_account_id'];
         $toId        = (int) $data['to_account_id'];
@@ -275,11 +276,56 @@ class TransferController extends Controller
         // ── Virement récurrent ────────────────────────────────────────────────
         if ($isRecurring) {
             $this->requireFeature('transfers.recurring');
-            $intervalDays = (int) $data['interval_days'];
-            if ($intervalDays < 1) {
-                $this->setFlash('danger', "L'intervalle entre chaque virement doit être d'au moins 1 jour.");
-                $this->redirect('/transfers/create' . ($modMode ? '?tab=moderation' : ''));
-                return;
+            $back      = '/transfers/create' . ($modMode ? '?tab=moderation' : '');
+            $isMonthly = ($data['recurrence_mode'] ?? '') === 'monthly';
+            $intervalDays = null;
+            $executionDay = null;
+            if ($isMonthly) {
+                $executionDay = (int) $data['execution_day'];
+                if ($executionDay < 1 || $executionDay > 31) {
+                    $this->setFlash('danger', 'Le jour d\'exécution mensuel doit être compris entre 1 et 31.');
+                    $this->redirect($back);
+                    return;
+                }
+            } else {
+                $intervalDays = (int) $data['interval_days'];
+                if ($intervalDays < 1) {
+                    $this->setFlash('danger', "L'intervalle entre chaque virement doit être d'au moins 1 jour.");
+                    $this->redirect($back);
+                    return;
+                }
+            }
+
+            // Conditions de révocation automatique (facultatives, combinables)
+            $endOptions = [];
+            if (($data['max_occurrences'] ?? '') !== '') {
+                if (!ctype_digit($data['max_occurrences']) || (int) $data['max_occurrences'] < 1) {
+                    $this->setFlash('danger', 'Le nombre d\'occurrences doit être un entier positif.');
+                    $this->redirect($back);
+                    return;
+                }
+                $endOptions['max_occurrences'] = (int) $data['max_occurrences'];
+            }
+            if (($data['end_date'] ?? '') !== '') {
+                $endDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $data['end_date']);
+                if (!$endDate || $endDate->format('Y-m-d') !== $data['end_date']) {
+                    $this->setFlash('danger', 'La date de fin est invalide.');
+                    $this->redirect($back);
+                    return;
+                }
+                $endOptions['end_at'] = $data['end_date'];
+            }
+            foreach (['target_balance' => 'Le solde cible du destinataire', 'min_source_balance' => 'Le solde plancher de l\'émetteur'] as $key => $label) {
+                if (($data[$key] ?? '') === '') {
+                    continue;
+                }
+                $val = parse_amount($data[$key]);
+                if ($val === null) {
+                    $this->setFlash('danger', $label . ' est invalide.');
+                    $this->redirect($back);
+                    return;
+                }
+                $endOptions[$key] = round($val, 2);
             }
             $rawFirst = trim($data['first_execution_at'] ?? '');
             $dtFirst  = parse_datetime_input($rawFirst);
@@ -293,7 +339,20 @@ class TransferController extends Controller
                 $this->redirect('/transfers/create' . ($modMode ? '?tab=moderation' : ''));
                 return;
             }
+            // Jour fixe : la première occurrence est le jour choisi, à partir de la date saisie.
+            if ($executionDay !== null) {
+                $dtFirst = RecurringTransferRepository::firstMonthlyDate(\DateTimeImmutable::createFromInterface($dtFirst), $executionDay);
+            }
+            if (isset($endOptions['end_at']) && $dtFirst->format('Y-m-d') > $endOptions['end_at']) {
+                $this->setFlash('danger', 'La date de fin est antérieure au premier virement.');
+                $this->redirect($back);
+                return;
+            }
             $firstExecutionAt = $dtFirst->format('Y-m-d H:i:s');
+
+            $recRow = ['interval_days' => $intervalDays, 'execution_day' => $executionDay] + $endOptions;
+            $scheduleLabel = RecurringTransferRepository::scheduleLabel($recRow);
+            $endLabels     = RecurringTransferRepository::endConditionLabels($recRow, (string) $fromAccount['currency']);
 
             $this->recurringTransferModel->createRecurringTransfer(
                 $fromId,
@@ -302,12 +361,15 @@ class TransferController extends Controller
                 $amount,
                 $motif,
                 $intervalDays,
-                $firstExecutionAt
+                $firstExecutionAt,
+                ['execution_day' => $executionDay] + $endOptions
             );
 
             AuditLogRepository::log($userId, AuditLogRepository::ACTION_TRANSFER_RECURRING_CREATE, [
                 'amount'        => $amount,
                 'interval_days' => $intervalDays,
+                'execution_day' => $executionDay,
+                'end'           => $endOptions ?: null,
                 'from_account'  => $fromAccount['name'],
                 'to_account'    => $toAccount['name'],
             ], targetAccountId: $fromId);
@@ -317,25 +379,27 @@ class TransferController extends Controller
                 'recurring_transfer_created',
                 'Virement récurrent créé',
                 sprintf(
-                    'Virement de %s %s de « %s » vers « %s » toutes les %d jour(s), premier le %s.',
+                    'Virement de %s %s de « %s » vers « %s » %s, premier le %s%s.',
                     number_format($amount, 2, ',', ' '),
                     $fromAccount['currency'],
                     $fromAccount['name'],
                     $toAccount['name'],
-                    $intervalDays,
-                    $dtFirst->format('d/m/Y à H\hi')
+                    $scheduleLabel,
+                    $dtFirst->format('d/m/Y à H\hi'),
+                    $endLabels ? ' ; fin : ' . implode(', ', $endLabels) : ''
                 ),
                 '/transfers/recurring'
             );
 
             $this->setFlash('success', sprintf(
-                'Virement récurrent créé (%s %s de « %s » vers « %s » tous les %d jour(s), premier le %s).',
+                'Virement récurrent créé (%s %s de « %s » vers « %s » %s, premier le %s%s).',
                 number_format($amount, 2, ',', ' '),
                 $fromAccount['currency'],
                 $fromAccount['name'],
                 $toAccount['name'],
-                $intervalDays,
-                $dtFirst->format('d/m/Y à H\hi')
+                $scheduleLabel,
+                $dtFirst->format('d/m/Y à H\hi'),
+                $endLabels ? ' ; fin : ' . implode(', ', $endLabels) : ''
             ));
             $this->redirect('/accounts/' . $fromId);
             return;

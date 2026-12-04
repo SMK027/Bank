@@ -77,7 +77,13 @@
                         </td>
                         <td style="white-space:nowrap;font-size:0.88rem;">
                             <i class="bi bi-arrow-clockwise" style="opacity:0.5;"></i>
-                            {!! (int) $r['interval_days'] !!} j
+                            {{ \App\Repositories\RecurringTransferRepository::scheduleLabel($r) }}
+                            @php $__end = \App\Repositories\RecurringTransferRepository::endConditionLabels($r, $account['currency']); @endphp
+                            @if ($__end)
+                            <div style="font-size:0.75rem;color:var(--text-muted);white-space:normal;" title="Conditions de fin">
+                                <i class="bi bi-stop-circle"></i> {{ implode(' · ', $__end) }}
+                            </div>
+                            @endif
                         </td>
                         <td style="font-size:0.85rem;white-space:nowrap;">
                             @if (($r['status'] ?? '') === 'active')
