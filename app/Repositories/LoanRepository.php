@@ -77,11 +77,13 @@ class LoanRepository extends Repository
                     a.currency    AS account_currency,
                     u.username    AS owner_username,
                     u.email       AS owner_email,
-                    m.username    AS granted_by_username
+                    m.username    AS granted_by_username,
+                    ab.username   AS accepted_by_username
              FROM `loans` l
              LEFT JOIN `accounts` a ON a.id = l.account_id
              JOIN `users`    u ON u.id = l.user_id
              JOIN `users`    m ON m.id = l.granted_by
+             LEFT JOIN `users` ab ON ab.id = l.accepted_by
              WHERE l.id = ?
              LIMIT 1'
         );
@@ -204,13 +206,14 @@ class LoanRepository extends Repository
 
     /**
      * L'utilisateur accepte le crédit.
-     * $creditTxId est null si disburse_funds = false.
+     * $creditTxId est null si disburse_funds = false ; $acceptedBy est l'auteur de l'acceptation.
      */
-    public function accept(int $id, ?int $creditTxId): bool
+    public function accept(int $id, ?int $creditTxId, int $acceptedBy): bool
     {
         return $this->update($id, [
             'status'       => self::STATUS_ACTIVE,
             'accepted_at'  => date('Y-m-d H:i:s'),
+            'accepted_by'  => $acceptedBy,
             'credit_tx_id' => $creditTxId,
         ]);
     }

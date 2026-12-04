@@ -196,14 +196,32 @@ $isOrphaned = empty($loan['account_id']);
             </p>
             @endif
             <p style="margin:0.5rem 0 0.35rem"><strong>Titulaire :</strong> {!! htmlspecialchars($loan['owner_username'] ?? '—') !!}</p>
-            <p style="margin:0"><strong>Accepté le :</strong>
+            <p style="margin:0 0 0.35rem"><strong>Accepté le :</strong>
                 {!! $loan['accepted_at'] ? date('d/m/Y à H:i', strtotime($loan['accepted_at'])) : '<span style="color:var(--text-muted)">—</span>' !!}
+            </p>
+            <p style="margin:0"><strong>Accepté par :</strong>
+                @if (!empty($loan['accepted_by_username']))
+                    {{ $loan['accepted_by_username'] }}
+                @elseif (!empty($loan['accepted_at']))
+                    <span style="color:var(--text-muted)">utilisateur supprimé</span>
+                @else
+                    <span style="color:var(--text-muted)">—</span>
+                @endif
             </p>
             @else
             <p style="margin:0 0 0.35rem"><strong>Compte :</strong> {!! htmlspecialchars($loan['account_name'] ?? '—') !!}</p>
             <p style="margin:0 0 0.35rem"><strong>Titulaire :</strong> {!! htmlspecialchars($loan['owner_username'] ?? '—') !!}</p>
-            <p style="margin:0"><strong>Accepté le :</strong>
+            <p style="margin:0 0 0.35rem"><strong>Accepté le :</strong>
                 {!! $loan['accepted_at'] ? date('d/m/Y à H:i', strtotime($loan['accepted_at'])) : '<span style="color:var(--text-muted)">—</span>' !!}
+            </p>
+            <p style="margin:0"><strong>Accepté par :</strong>
+                @if (!empty($loan['accepted_by_username']))
+                    {{ $loan['accepted_by_username'] }}
+                @elseif (!empty($loan['accepted_at']))
+                    <span style="color:var(--text-muted)">utilisateur supprimé</span>
+                @else
+                    <span style="color:var(--text-muted)">—</span>
+                @endif
             </p>
             @endif
         </div>

@@ -212,7 +212,7 @@ class LoanController extends Controller
             );
         }
 
-        $this->loanModel->accept($loanId, $txId);
+        $this->loanModel->accept($loanId, $txId, $userId);
 
         AuditLogRepository::log($userId, AuditLogRepository::ACTION_LOAN_ACCEPT, [
             'loan_id'         => $loanId,
