@@ -153,11 +153,13 @@ class ModerationLoanController extends Controller
             'loan_offered',
             'Offre de crédit reçue',
             sprintf(
-                'Un crédit %s de %s € à %s %% vous a été proposé sur votre compte « %s ». Veuillez l\'accepter ou le refuser.',
+                'Un crédit %s de %s € à %s %% vous a été proposé sur votre compte « %s ». Montant total dû : %s € (dont %s € d\'intérêts). Veuillez l\'accepter ou le refuser.',
                 $typeLabel,
                 number_format($amount, 2, ',', ' '),
                 number_format($rate, 2, ',', ' '),
-                $account['name']
+                $account['name'],
+                number_format(round($amount * (1 + $rate / 100), 2), 2, ',', ' '),
+                number_format(round($amount * $rate / 100, 2), 2, ',', ' ')
             ),
             '/loans/' . $loanId
         );
@@ -189,17 +191,12 @@ class ModerationLoanController extends Controller
         $installments        = $this->installmentModel->getByLoan((int) $id);
         $totalScheduled      = $this->loanModel->getTotalScheduledInstallments((int) $id);
         $schedulable         = $this->loanModel->getSchedulablePrincipal((int) $id);
-        $remainingInterest = 0.0;
-        foreach ($installments as $inst) {
-            if (in_array($inst['status'], [LoanInstallmentRepository::STATUS_PENDING, LoanInstallmentRepository::STATUS_FAILED], true)) {
-                $remainingInterest += (float) ($inst['interest'] ?? 0);
-            }
-        }
-        $remainingInterest = round($remainingInterest, 2);
+        $due                 = $this->loanModel->getDueSummary($loan, $installments);
+        $remaining           = $due['remaining'];
+        $remainingInterest   = $due['remaining_interest'];
 
         $scheduledPrincipal  = round((float) $loan['amount'] - $schedulable, 2);
         $totalInterest       = max(0.0, round($totalScheduled - $scheduledPrincipal, 2));
-        $remaining           = max(0.0, round(max((float) $loan['amount'], $totalScheduled) - (float) $loan['amount_repaid'], 2));
         $rate                = round((float) $loan['annual_rate'] / 100.0, 8);
 
         // Si le crédit est orphelin (compte de prélèvement supprimé), récupérer
@@ -222,6 +219,8 @@ class ModerationLoanController extends Controller
             'totalInterest'     => $totalInterest,
             'remaining'         => $remaining,
             'remainingInterest' => $remainingInterest,
+            'totalDue'          => $due['total_due'],
+            'totalDueInterest'  => $due['total_interest'],
             'schedulable'    => $schedulable,
             'rate'           => $rate,
             'types'          => LoanSimulationRepository::getTypes(),

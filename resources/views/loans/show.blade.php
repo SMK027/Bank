@@ -86,6 +86,13 @@ $isActive  = $loan['status'] === Loan::STATUS_ACTIVE;
         <div style="font-size:0.72rem;font-weight:600;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.2rem">Montant accordé</div>
         <div style="font-size:1.3rem;font-weight:700;color:var(--primary)">{!! number_format((float)$loan['amount'], 2, ',', ' ') !!} €</div>
     </div>
+    <div class="card" style="padding:1rem;">
+        <div style="font-size:0.72rem;font-weight:600;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.2rem">Montant total dû</div>
+        <div style="font-size:1.3rem;font-weight:700">{!! number_format($totalDue, 2, ',', ' ') !!} €</div>
+        <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px">
+            dont {!! number_format($totalDueInterest, 2, ',', ' ') !!} € d'intérêts
+        </div>
+    </div>
     @if ($isActive)
     <div class="card" style="padding:1rem;">
         <div style="font-size:0.72rem;font-weight:600;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.2rem">Remboursé</div>

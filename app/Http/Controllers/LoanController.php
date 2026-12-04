@@ -126,6 +126,10 @@ class LoanController extends Controller
     {
         $userId = $this->getCurrentUserId();
         $loans  = $this->loanModel->getForUser($userId);
+        foreach ($loans as &$l) {
+            $l['due'] = $this->loanModel->getDueSummary($l, $this->installmentModel->getByLoan((int) $l['id']));
+        }
+        unset($l);
         $types  = LoanSimulationRepository::getTypes();
 
         return $this->render('loans/my_loans', [
@@ -153,15 +157,9 @@ class LoanController extends Controller
 
         $installments   = $this->installmentModel->getByLoan($loanId);
         $totalScheduled = $this->loanModel->getTotalScheduledInstallments($loanId);
-        $remaining      = max(0.0, round(max((float) $loan['amount'], $totalScheduled) - (float) $loan['amount_repaid'], 2));
-
-        $remainingInterest = 0.0;
-        foreach ($installments as $inst) {
-            if (in_array($inst['status'], [LoanInstallmentRepository::STATUS_PENDING, LoanInstallmentRepository::STATUS_FAILED], true)) {
-                $remainingInterest += (float) ($inst['interest'] ?? 0);
-            }
-        }
-        $remainingInterest = round($remainingInterest, 2);
+        $due               = $this->loanModel->getDueSummary($loan, $installments);
+        $remaining         = $due['remaining'];
+        $remainingInterest = $due['remaining_interest'];
 
         return $this->render('loans/show', [
             'title'        => 'Crédit #' . $loanId . ' — ' . ($loan['account_name'] ?? ''),
@@ -169,6 +167,8 @@ class LoanController extends Controller
             'installments' => $installments,
             'remaining'         => $remaining,
             'remainingInterest' => $remainingInterest,
+            'totalDue'          => $due['total_due'],
+            'totalDueInterest'  => $due['total_interest'],
             'types'        => LoanSimulationRepository::getTypes(),
             'statusLabels' => LoanRepository::STATUS_LABELS,
             'statusBadge'  => LoanRepository::STATUS_BADGE,

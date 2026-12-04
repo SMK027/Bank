@@ -72,6 +72,13 @@ $isOrphaned = empty($loan['account_id']);
         <div style="font-size:1.4rem;font-weight:700;color:var(--primary)">{!! number_format((float)$loan['amount'], 2, ',', ' ') !!} €</div>
     </div>
     <div class="card" style="padding:1rem;">
+        <div style="font-size:0.75rem;font-weight:600;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.2rem">Montant total dû</div>
+        <div style="font-size:1.4rem;font-weight:700">{!! number_format($totalDue, 2, ',', ' ') !!} €</div>
+        <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px">
+            dont {!! number_format($totalDueInterest, 2, ',', ' ') !!} € d'intérêts
+        </div>
+    </div>
+    <div class="card" style="padding:1rem;">
         <div style="font-size:0.75rem;font-weight:600;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.25rem">Remboursé</div>
         <div style="font-size:1.4rem;font-weight:700;color:var(--success)">{!! number_format((float)$loan['amount_repaid'], 2, ',', ' ') !!} €</div>
     </div>

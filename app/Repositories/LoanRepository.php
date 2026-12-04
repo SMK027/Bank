@@ -224,6 +224,42 @@ class LoanRepository extends Repository
     }
 
     /**
+     * Synthèse de ce que doit l'emprunteur, intérêts compris.
+     *
+     * Les intérêts sont forfaitaires (part capital × taux annuel, comme à l'ajout d'une
+     * échéance) : le capital pas encore planifié est donc compté avec ses intérêts, ce
+     * qui donne dès l'octroi le coût total du crédit et non le seul capital.
+     *
+     * @param array $installments Échéances du crédit (getByLoan)
+     * @return array{total_due:float, total_interest:float, remaining:float, remaining_interest:float}
+     */
+    public function getDueSummary(array $loan, array $installments): array
+    {
+        $rate        = (float) $loan['annual_rate'] / 100.0;
+        $schedulable = $this->getSchedulablePrincipal((int) $loan['id']);
+        $pendingInterest = 0.0;
+        $scheduledInterest = 0.0;
+        foreach ($installments as $inst) {
+            if (in_array($inst['status'], [LoanInstallmentRepository::STATUS_CANCELLED, LoanInstallmentRepository::STATUS_REFUNDED], true)) {
+                continue;
+            }
+            $scheduledInterest += (float) ($inst['interest'] ?? 0);
+            if (in_array($inst['status'], [LoanInstallmentRepository::STATUS_PENDING, LoanInstallmentRepository::STATUS_FAILED], true)) {
+                $pendingInterest += (float) ($inst['interest'] ?? 0);
+            }
+        }
+        $unscheduledInterest = round($schedulable * $rate, 2);
+        $totalDue = round($this->getTotalScheduledInstallments((int) $loan['id']) + $schedulable + $unscheduledInterest, 2);
+
+        return [
+            'total_due'          => $totalDue,
+            'total_interest'     => round($scheduledInterest + $unscheduledInterest, 2),
+            'remaining'          => max(0.0, round($totalDue - (float) $loan['amount_repaid'], 2)),
+            'remaining_interest' => round($pendingInterest + $unscheduledInterest, 2),
+        ];
+    }
+
+    /**
      * IDs des opérations bancaires générées par un crédit : versement des fonds,
      * récupération à l'annulation, mensualités prélevées et remboursements.
      *

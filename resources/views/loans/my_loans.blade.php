@@ -39,8 +39,10 @@
         $t       = $types[$loan['loan_type']] ?? null;
         $badge   = $statusBadge[$loan['status']] ?? 'badge-secondary';
         $label   = $statusLabels[$loan['status']] ?? $loan['status'];
-        $pct     = $loan['amount'] > 0 ? min(100, round($loan['amount_repaid'] / $loan['amount'] * 100)) : 0;
-        $remaining = round((float)$loan['amount'] - (float)$loan['amount_repaid'], 2);
+        // Montant total dû intérêts compris (cf. LoanRepository::getDueSummary)
+        $totalDue  = (float) $loan['due']['total_due'];
+        $pct       = $totalDue > 0 ? min(100, round($loan['amount_repaid'] / $totalDue * 100)) : 0;
+        $remaining = $loan['due']['remaining'];
     
 @endphp
     <div class="card {!! $loan['status'] === 'pending_acceptance' ? 'card--highlight' : '' !!}"
@@ -63,6 +65,8 @@
                     <div style="font-size:0.83rem;color:var(--text-muted);margin-bottom:0.5rem;">
                         Compte : {!! htmlspecialchars($loan['account_name'] ?? 'compte supprimé') !!}
                         &bull; {!! number_format((float)$loan['annual_rate'], 2, ',', ' ') !!} % / an
+                        &bull; Total dû : {!! number_format($totalDue, 2, ',', ' ') !!} €
+                        (dont {!! number_format((float) $loan['due']['total_interest'], 2, ',', ' ') !!} € d'intérêts)
                     </div>
                     <!-- Barre de progression remboursement -->
                     @if ($loan['status'] === 'active')
