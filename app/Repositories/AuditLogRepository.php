@@ -90,6 +90,7 @@ class AuditLogRepository extends Repository
     public const ACTION_LOAN_CLOSED      = 'loan.closed';
     public const ACTION_LOAN_CANCELLED   = 'loan.cancelled';
     public const ACTION_LOAN_REASSIGNED  = 'loan.reassigned';
+    public const ACTION_LOAN_DELETED     = 'loan.deleted';
 
     // Utilisateurs (modération)
     public const ACTION_USER_ROLE_CHANGE = 'user.role_change';
@@ -191,6 +192,7 @@ class AuditLogRepository extends Repository
         'loan.installment_rescheduled' => 'Échéance de crédit reprogrammée',
         'loan.installment_penalty_updated' => 'Pénalité d\'échéance modifiée',
         'loan.installments_created'        => 'Échéances créées en série',
+        'loan.deleted'                     => 'Crédit supprimé définitivement',
         'loan.cancelled'           => 'Crédit annulé',
         'loan.reassigned'          => 'Crédit réaffecté à un autre compte',
         'card.toggle_status'       => 'Carte bloquée/débloquée',

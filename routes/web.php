@@ -302,6 +302,7 @@ Route::post('/moderation/loans/{id}/installments/{iid}/reschedule', [ModerationL
 Route::post('/moderation/loans/{id}/installments/{iid}/penalty', [ModerationLoanController::class, 'updatePenalty'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/loans/{id}/installments/{iid}/refund', [ModerationLoanController::class, 'refundInstallment'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/loans/{id}/cancel', [ModerationLoanController::class, 'cancelLoan'])->middleware(['bank.auth', 'moderator']);
+Route::post('/moderation/loans/{id}/delete', [ModerationLoanController::class, 'deleteLoan'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/loans/{id}/reassign', [ModerationLoanController::class, 'reassign'])->middleware(['bank.auth', 'moderator']);
 Route::post('/moderation/loans/process-installments', [ModerationLoanController::class, 'processInstallments'])->middleware(['bank.auth', 'moderator']);
 

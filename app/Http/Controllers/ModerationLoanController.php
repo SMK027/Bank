@@ -27,6 +27,7 @@ use App\Repositories\UserRepository;
  *   POST /moderation/loans/{id}/installments/{iid}/cancel       → annuler une échéance
  *   POST /moderation/loans/{id}/installments/{iid}/refund       → rembourser une mensualité
  *   POST /moderation/loans/{id}/cancel                          → annuler le crédit
+ *   POST /moderation/loans/{id}/delete                          → supprimer définitivement le crédit
  *   POST /moderation/loans/process-installments                 → exécution manuelle du cron
  */
 class ModerationLoanController extends Controller
@@ -229,6 +230,7 @@ class ModerationLoanController extends Controller
             'iLabels'        => LoanInstallmentRepository::STATUS_LABELS,
             'iBadge'         => LoanInstallmentRepository::STATUS_BADGE,
             'reassignableAccounts' => $reassignableAccounts,
+            'linkedTxCount'  => count($this->loanModel->getLinkedTransactionIds((int) $id)),
             'csrfToken'      => csrf_token(),
         ]);
     }
@@ -341,6 +343,57 @@ class ModerationLoanController extends Controller
             number_format($interest, 2, ',', ' ')
         ));
         $this->redirect('/moderation/loans/' . $loanId);
+    }
+
+    // ── Suppression définitive ───────────────────────────────────────────────
+
+    /**
+     * Supprime définitivement un crédit (quel que soit son statut) et ses échéances.
+     * Le modérateur confirme en saisissant le numéro du crédit et choisit de supprimer
+     * ou non les opérations bancaires liées.
+     */
+    public function deleteLoan(string $id)
+    {
+        $loanId = (int) $id;
+        $loan   = $this->loanModel->find($loanId);
+        if (!$loan) {
+            $this->setFlash('danger', 'Crédit introuvable.');
+            $this->redirect('/moderation/loans');
+            return;
+        }
+
+        $data = $this->getPostData(['confirm_id', 'delete_transactions']);
+        if ($data['confirm_id'] !== (string) $loanId) {
+            $this->setFlash('danger', 'Suppression non confirmée : le numéro saisi ne correspond pas au crédit.');
+            $this->redirect('/moderation/loans/' . $loanId);
+            return;
+        }
+
+        $deleteTx     = $data['delete_transactions'] === '1';
+        $installments = $this->installmentModel->getByLoan($loanId);
+        $deletedTx    = $this->loanModel->purge($loanId, $deleteTx);
+
+        AuditLogRepository::log($this->getCurrentUserId(), AuditLogRepository::ACTION_LOAN_DELETED, [
+            'loan_id'              => $loanId,
+            'user_id'              => (int) $loan['user_id'],
+            'loan_type'            => $loan['loan_type'],
+            'status'               => $loan['status'],
+            'amount'               => (float) $loan['amount'],
+            'amount_repaid'        => (float) $loan['amount_repaid'],
+            'annual_rate'          => (float) $loan['annual_rate'],
+            'installments_deleted' => count($installments),
+            'transactions_deleted' => $deletedTx,
+        ], targetAccountId: (int) $loan['account_id']);
+
+        $this->setFlash('success', sprintf(
+            'Crédit #%d supprimé définitivement avec ses %d échéance(s). %s',
+            $loanId,
+            count($installments),
+            $deleteTx
+                ? sprintf('%d opération(s) bancaire(s) liée(s) supprimée(s).', $deletedTx)
+                : 'Les opérations bancaires liées ont été conservées.'
+        ));
+        $this->redirect('/moderation/loans');
     }
 
     // ── Création d'échéances en série ────────────────────────────────────────

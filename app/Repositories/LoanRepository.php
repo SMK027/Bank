@@ -224,6 +224,46 @@ class LoanRepository extends Repository
     }
 
     /**
+     * IDs des opérations bancaires générées par un crédit : versement des fonds,
+     * récupération à l'annulation, mensualités prélevées et remboursements.
+     *
+     * @return int[]
+     */
+    public function getLinkedTransactionIds(int $id): array
+    {
+        $stmt = $this->getPdo()->prepare(
+            'SELECT credit_tx_id FROM `loans` WHERE id = ?
+             UNION SELECT cancel_tx_id FROM `loans` WHERE id = ?
+             UNION SELECT transaction_id FROM `loan_installments` WHERE loan_id = ?
+             UNION SELECT refund_tx_id FROM `loan_installments` WHERE loan_id = ?'
+        );
+        $stmt->execute([$id, $id, $id, $id]);
+        return array_values(array_filter(array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN))));
+    }
+
+    /**
+     * Supprime définitivement un crédit et ses échéances (CASCADE), et, si demandé,
+     * les opérations bancaires qu'il a générées (le solde du compte est alors modifié).
+     * Sans cela, les opérations restent dans l'historique, détachées du crédit.
+     *
+     * @return int Nombre d'opérations supprimées
+     */
+    public function purge(int $id, bool $deleteTransactions): int
+    {
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($id, $deleteTransactions) {
+            $txIds = $deleteTransactions ? $this->getLinkedTransactionIds($id) : [];
+            $this->delete($id);
+            if ($txIds === []) {
+                return 0;
+            }
+            $ph   = implode(',', array_fill(0, count($txIds), '?'));
+            $stmt = $this->getPdo()->prepare("DELETE FROM `transactions` WHERE id IN ($ph)");
+            $stmt->execute($txIds);
+            return $stmt->rowCount();
+        });
+    }
+
+    /**
      * Passe le crédit en "soldé".
      */
     public function close(int $id): bool

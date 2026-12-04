@@ -58,6 +58,10 @@ $isOrphaned = empty($loan['account_id']);
             </button>
         </form>
         @endif
+        <button type="button" class="btn btn-outline btn-sm" id="js-open-delete-loan"
+                style="color:var(--danger);border-color:var(--danger)">
+            <i class="bi bi-trash"></i> Supprimer définitivement
+        </button>
     </div>
 </div>
 
@@ -589,6 +593,64 @@ $isOrphaned = empty($loan['account_id']);
     </div>
 </div>
 
+<!-- ── Modal : supprimer définitivement le crédit ────────────────────────── -->
+<div id="modal-delete-loan"
+     role="dialog" aria-modal="true" aria-labelledby="modal-delete-loan-title"
+     style="display:none;position:fixed;inset:0;z-index:9999;
+            background:rgba(0,0,0,0.5);align-items:center;justify-content:center;padding:1rem">
+    <div style="background:var(--white,#fff);border-radius:var(--border-radius,8px);
+                box-shadow:0 8px 40px rgba(0,0,0,0.25);padding:1.5rem;
+                width:100%;max-width:460px;position:relative">
+        <button type="button" id="modal-delete-loan-close" aria-label="Fermer"
+                style="position:absolute;top:0.75rem;right:1rem;background:none;
+                       border:none;font-size:1.4rem;cursor:pointer;color:var(--text-muted);line-height:1">
+            &times;
+        </button>
+        <h3 id="modal-delete-loan-title" style="margin:0 0 0.75rem;font-size:1.05rem;color:var(--danger)">
+            <i class="bi bi-trash"></i> Supprimer définitivement le crédit #{!! (int)$loan['id'] !!}
+        </h3>
+        @if ($loan['status'] === \App\Repositories\LoanRepository::STATUS_ACTIVE)
+        <div class="alert alert-danger" style="font-size:0.83rem;margin-bottom:1rem">
+            <i class="bi bi-exclamation-octagon-fill"></i>
+            Ce crédit est <strong>actif</strong> : ses mensualités ne seront plus prélevées et aucun débit
+            de récupération des fonds ne sera effectué. Pour récupérer les fonds, annulez-le d'abord.
+        </div>
+        @endif
+        <p style="font-size:0.85rem;margin:0 0 1rem">
+            Le crédit et ses {{ count($installments) }} échéance(s) seront effacés. Cette action est <strong>irréversible</strong>
+            (seul le journal d'audit en gardera la trace).
+        </p>
+        <form method="POST" action="/moderation/loans/{!! (int)$loan['id'] !!}/delete">
+            <input type="hidden" name="csrf_token" value="{{ $csrfToken }}">
+            @if ($linkedTxCount > 0)
+            <label style="display:flex;gap:0.5rem;align-items:flex-start;font-size:0.85rem;margin-bottom:1rem;cursor:pointer">
+                <input type="checkbox" name="delete_transactions" value="1" style="margin-top:3px">
+                <span>
+                    Supprimer aussi les {{ $linkedTxCount }} opération(s) bancaire(s) liée(s)
+                    <span style="display:block;color:var(--text-muted);font-size:0.78rem">
+                        Versement des fonds, mensualités prélevées, remboursements : le solde du compte
+                        sera recalculé. Décoché, elles restent dans l'historique du compte.
+                    </span>
+                </span>
+            </label>
+            @endif
+            <div class="form-group" style="margin-bottom:1.25rem">
+                <label for="modal-delete-loan-confirm" style="font-size:0.85rem;font-weight:600;display:block;margin-bottom:4px">
+                    Pour confirmer, saisissez le numéro du crédit : <code>{!! (int)$loan['id'] !!}</code>
+                </label>
+                <input type="text" id="modal-delete-loan-confirm" name="confirm_id" class="form-control"
+                       autocomplete="off" inputmode="numeric" required>
+            </div>
+            <div style="display:flex;gap:0.5rem">
+                <button type="submit" id="modal-delete-loan-submit" class="btn btn-danger" style="flex:1" disabled>
+                    <i class="bi bi-trash"></i> Supprimer
+                </button>
+                <button type="button" id="modal-delete-loan-cancel" class="btn btn-outline" style="flex:1">Annuler</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- ── Modal : dupliquer une échéance ────────────────────────────────────── -->
 <div id="modal-duplicate"
      role="dialog" aria-modal="true" aria-labelledby="modal-duplicate-title"
@@ -735,8 +797,27 @@ $isOrphaned = empty($loan['account_id']);
     document.getElementById('modal-duplicate-cancel').addEventListener('click', closeDupModal);
     mDup.addEventListener('click', function (e) { if (e.target === mDup) closeDupModal(); });
 
+    /* ── Delete loan modal ── */
+    var mDel        = document.getElementById('modal-delete-loan');
+    var mDelConfirm = document.getElementById('modal-delete-loan-confirm');
+    var mDelSubmit  = document.getElementById('modal-delete-loan-submit');
+    mDelConfirm.addEventListener('input', function () {
+        mDelSubmit.disabled = this.value.trim() !== '{!! (int)$loan['id'] !!}';
+    });
+    document.getElementById('js-open-delete-loan').addEventListener('click', function () {
+        mDelConfirm.value = '';
+        mDelSubmit.disabled = true;
+        mDel.style.display = 'flex';
+        mDelConfirm.focus();
+    });
+    function closeDelModal() { mDel.style.display = 'none'; }
+    document.getElementById('modal-delete-loan-close').addEventListener('click', closeDelModal);
+    document.getElementById('modal-delete-loan-cancel').addEventListener('click', closeDelModal);
+    mDel.addEventListener('click', function (e) { if (e.target === mDel) closeDelModal(); });
+
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
+        if (mDel.style.display === 'flex') closeDelModal();
         if (mDup.style.display === 'flex') closeDupModal();
         if (mPen.style.display === 'flex') closePenModal();
         if (mRs.style.display  === 'flex') closeRsModal();
