@@ -778,7 +778,12 @@ class AccountController extends Controller
         }
 
         // Virements récurrents liés à ce compte (émetteur ou destinataire)
-        $recurringTransfers = $this->recurringTransferModel->getByAccount($accountId);
+        // Seuls les virements permanents actifs sont affichés (les annulés restent
+        // consultables depuis la liste des virements récurrents de l'utilisateur).
+        $recurringTransfers = array_values(array_filter(
+            $this->recurringTransferModel->getByAccount($accountId),
+            fn (array $r) => ($r['status'] ?? '') === RecurringTransferRepository::STATUS_ACTIVE
+        ));
         foreach ($recurringTransfers as &$r) {
             $fromAcc = $this->accountModel->find((int) $r['from_account_id']);
             $toAcc   = $this->accountModel->find((int) $r['to_account_id']);
